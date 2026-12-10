@@ -48,6 +48,38 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void shareBackup(String json) {
             runOnUiThread(() -> createAndShareBackup(json));
         }
+        @JavascriptInterface public void chooseBackup() {
+            runOnUiThread(() -> openBackupPicker());
+        }
+    }
+
+    private static final int REQUEST_RESTORE_BACKUP = 4107;
+
+    private void openBackupPicker() {
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("application/json");
+        pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivityForResult(pick, REQUEST_RESTORE_BACKUP); }
+        catch (Exception ex) { Toast.makeText(this, "تعذر فتح ملفات الجهاز", Toast.LENGTH_LONG).show(); }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_RESTORE_BACKUP || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        try (java.io.InputStream input = getContentResolver().openInputStream(data.getData());
+             java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream()) {
+            if (input == null) throw new java.io.IOException("تعذر قراءة الملف");
+            byte[] buffer = new byte[8192]; int count;
+            while ((count = input.read(buffer)) != -1) {
+                output.write(buffer, 0, count);
+                if (output.size() > 10 * 1024 * 1024) throw new java.io.IOException("حجم ملف النسخة يتجاوز 10 ميجابايت");
+            }
+            String json = new String(output.toByteArray(), StandardCharsets.UTF_8);
+            webView.evaluateJavascript("applyBackup(" + org.json.JSONObject.quote(json) + ")", null);
+        } catch (Exception ex) {
+            Toast.makeText(this, "تعذرت قراءة النسخة الاحتياطية: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void createAndShareBackup(String json) {
