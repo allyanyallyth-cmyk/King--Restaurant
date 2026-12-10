@@ -45,6 +45,30 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void sharePdf(String html,String filename) {
             runOnUiThread(() -> createAndSharePdf(html,filename));
         }
+        @JavascriptInterface public void shareBackup(String json) {
+            runOnUiThread(() -> createAndShareBackup(json));
+        }
+    }
+
+    private void createAndShareBackup(String json) {
+        try {
+            File dir=new File(getCacheDir(),"shared");
+            if(!dir.exists())dir.mkdirs();
+            File out=new File(dir,"restaurant-backup-"+System.currentTimeMillis()+".json");
+            try(FileOutputStream stream=new FileOutputStream(out)){
+                stream.write(json.getBytes(StandardCharsets.UTF_8));
+            }
+            android.net.Uri uri=FileProvider.getUriForFile(this,getPackageName()+".fileprovider",out);
+            Intent send=new Intent(Intent.ACTION_SEND);
+            send.setType("application/json");
+            send.putExtra(Intent.EXTRA_STREAM,uri);
+            send.putExtra(Intent.EXTRA_SUBJECT,"نسخة احتياطية من بيانات المطعم");
+            send.putExtra(Intent.EXTRA_TEXT,"احتفظ بهذا الملف لاستعادة بيانات المطعم عند الحاجة.");
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send,"حفظ أو مشاركة النسخة الاحتياطية"));
+        } catch(Exception ex) {
+            Toast.makeText(this,"تعذر إنشاء النسخة الاحتياطية: "+ex.getMessage(),Toast.LENGTH_LONG).show();
+        }
     }
 
     private void createAndSharePdf(String html,String filename) {
