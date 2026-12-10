@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14231f">
+<title>مدير المطعم | لوحة المشرف</title>
+<style>
+:root{--bg:#f3f5f2;--surface:#fff;--ink:#172622;--muted:#718079;--green:#176b52;--green2:#e7f3ed;--gold:#d6a84b;--red:#c94343;--line:#e4eae5;--shadow:0 8px 28px #18352a12}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif;font-size:15px}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}.app{max-width:1200px;margin:auto;min-height:100vh}.top{background:linear-gradient(120deg,#14231f,#245c48);color:white;padding:20px 18px 16px}.toprow{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:14px;background:#ffffff18;display:grid;place-items:center;font-size:24px;border:1px solid #ffffff30}.brand h1{font-size:19px;margin:0 0 4px}.brand p{margin:0;color:#d4e3da;font-size:12px}.date{font-size:12px;color:#d4e3da;text-align:left}.nav{display:flex;gap:8px;overflow:auto;padding:14px 14px 2px;background:#fff;scrollbar-width:none;position:sticky;top:0;z-index:5;border-bottom:1px solid var(--line)}.nav button{white-space:nowrap;padding:11px 14px;border-radius:11px;background:transparent;color:#61716a;font-weight:bold;font-size:13px}.nav button.active{background:var(--green);color:white}.main{padding:18px}.pagehead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:4px 0 16px;flex-wrap:wrap}.pagehead h2{margin:0;font-size:21px}.sub{color:var(--muted);font-size:12px;margin-top:5px}.btn{background:var(--green);color:#fff;border-radius:10px;padding:11px 14px;font-weight:bold}.btn.secondary{background:#edf3ef;color:var(--green)}.btn.gold{background:#f5ead1;color:#75551b}.btn.danger{background:#fff0ef;color:var(--red)}.btn.small{padding:8px 10px;font-size:12px}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.stat,.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow)}.stat .label{color:var(--muted);font-size:12px}.stat .value{font-size:26px;font-weight:bold;margin:10px 0 3px}.stat .hint{font-size:11px;color:var(--muted)}.stat .ico{float:left;background:var(--green2);border-radius:10px;padding:8px}.panel{margin-top:15px}.panel h3{font-size:16px;margin:0 0 14px}.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.quick button{padding:15px;border:1px solid var(--line);background:#fbfcfb;border-radius:12px;color:var(--green);font-weight:bold}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}label{font-size:12px;color:#52645b;font-weight:bold}input,select,textarea{width:100%;border:1px solid #dce5de;background:#fff;border-radius:10px;padding:11px 12px;color:var(--ink);outline:none}input:focus,select:focus,textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px #176b5218}textarea{min-height:82px;resize:vertical}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:12px}table{width:100%;border-collapse:collapse;min-width:620px;background:#fff}th,td{text-align:right;padding:12px 11px;border-bottom:1px solid var(--line);font-size:13px}th{background:#f5f8f5;color:#53665c;font-size:12px}tr:last-child td{border-bottom:0}.pill{display:inline-block;border-radius:30px;padding:5px 9px;font-size:11px;font-weight:bold;background:#edf3ef;color:var(--green)}.pill.red{background:#fff0ef;color:var(--red)}.pill.gold{background:#fff6df;color:#8b651e}.rowbtn{display:flex;gap:5px;flex-wrap:wrap}.empty{text-align:center;color:var(--muted);padding:25px}.notice{padding:12px;border-radius:11px;background:#fff7e5;color:#765a1c;font-size:12px;margin-bottom:12px}.low{color:var(--red);font-weight:bold}.footer{text-align:center;padding:24px;color:#89958f;font-size:11px}.hidden{display:none!important}.reporthead{display:none}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.main{padding:13px}.top{padding:16px 14px}.brand h1{font-size:17px}.pagehead h2{font-size:19px}.quick{grid-template-columns:1fr 1fr}.stat{padding:13px}.stat .value{font-size:22px}.nav{padding-inline:8px}.nav button{padding:10px 12px}.formgrid{grid-template-columns:1fr}}
+@media print{body{background:#fff}.top,.nav,.no-print,.footer{display:none!important}.main{padding:0}.app{max-width:none}.pagehead{display:none}.reporthead{display:block;margin-bottom:18px}.reporthead h2{margin:0 0 6px}.panel,.stat{box-shadow:none;border:1px solid #bbb;break-inside:avoid}.tablewrap{overflow:visible}table{min-width:0}th,td{font-size:10px;padding:7px}.grid{gap:8px}.stat .value{font-size:18px}.print-only{display:block!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+ <div class="toprow">
+  <div class="brand"><div class="logo">♨</div><div><h1 id="restaurantTitle">مدير المطعم</h1><p>نظام متابعة المشرف اليومية</p></div></div>
+  <div class="date" id="todayLabel"></div>
+ </div>
+</header>
+<nav class="nav no-print" id="nav">
+ <button class="active" data-page="dashboard">لوحة التحكم</button><button data-page="attendance">حضور العمال</button><button data-page="inventory">المخزون</button><button data-page="complaints">شكاوى الزبائن</button><button data-page="report">تقرير نهاية اليوم</button>
+</nav>
+<main class="main">
+<section id="dashboard" class="page">
+ <div class="pagehead"><div><h2>لوحة التحكم</h2><div class="sub">ملخص أداء المطعم لهذا اليوم</div></div><button class="btn secondary no-print" onclick="exportPage('ملخص لوحة التحكم')">تصدير PDF</button></div>
+ <div class="grid">
+  <div class="stat"><span class="ico">💰</span><div class="label">مبيعات اليوم</div><div class="value" id="dSales">0 ر.س</div><div class="hint">حسب تقرير نهاية اليوم</div></div>
+  <div class="stat"><span class="ico">🧾</span><div class="label">عدد الطلبات</div><div class="value" id="dOrders">0</div><div class="hint">أدخل العدد في التقرير اليومي</div></div>
+  <div class="stat"><span class="ico">⚠️</span><div class="label">عدد الشكاوى</div><div class="value" id="dComplaints">0</div><div class="hint">الشكاوى المسجلة اليوم</div></div>
+  <div class="stat"><span class="ico">👥</span><div class="label">العمال الحاضرون</div><div class="value" id="dPresent">0</div><div class="hint" id="dAbsentHint">0 غائب</div></div>
+ </div>
+ <div class="panel"><h3>اختصارات سريعة</h3><div class="quick"><button onclick="showPage('attendance')">＋ تسجيل الحضور</button><button onclick="showPage('inventory')">＋ تحديث المخزون</button><button onclick="showPage('complaints')">＋ تسجيل شكوى</button></div></div>
+ <div class="panel"><h3>تنبيهات المخزون</h3><div id="dashLow" class="sub">لا توجد تنبيهات حالياً.</div></div>
+</section>
+<section id="attendance" class="page hidden">
+ <div class="pagehead"><div><h2>حضور العمال</h2><div class="sub">سجل الدوام والحالة اليومية</div></div><button class="btn secondary no-print" onclick="exportPage('سجل حضور العمال')">تصدير PDF</button></div>
+ <div class="panel no-print"><h3>إضافة عامل / تسجيل دوام</h3><div class="formgrid">
+  <div class="field"><label>اسم العامل</label><input id="workerName" placeholder="اسم العامل"></div>
+  <div class="field"><label>وقت الحضور</label><input id="checkIn" type="time"></div>
+  <div class="field"><label>وقت الانصراف</label><input id="checkOut" type="time"></div>
+  <div class="field"><label>الحالة</label><select id="workerStatus"><option value="حاضر">حاضر</option><option value="غايب">غايب</option><option value="متأخر">متأخر</option></select></div>
+ </div><div class="actions"><button class="btn" onclick="addWorker()">حفظ سجل العامل</button></div></div>
+ <div class="panel"><h3>سجل العاملين</h3><div class="tablewrap"><table><thead><tr><th>اسم العامل</th><th>وقت الحضور</th><th>وقت الانصراف</th><th>الحالة</th><th class="no-print">إجراء</th></tr></thead><tbody id="workersTable"></tbody></table></div></div>
+</section>
+<section id="inventory" class="page hidden">
+ <div class="pagehead"><div><h2>المخزون والجرد</h2><div class="sub">تابع الكميات وحدد حد التنبيه لكل صنف</div></div><button class="btn secondary no-print" onclick="exportPage('تقرير جرد المخزون')">تصدير PDF</button></div>
+ <div class="panel no-print"><h3>إضافة صنف أو تحديثه</h3><div class="formgrid">
+  <div class="field"><label>اسم الصنف</label><input id="itemName" placeholder="مثال: أرز"></div><div class="field"><label>الكمية الموجودة</label><input id="itemQty" type="number" min="0" step="0.1" placeholder="0"></div>
+  <div class="field"><label>الكمية المطلوبة</label><input id="itemNeed" type="number" min="0" step="0.1" placeholder="0"></div><div class="field"><label>حد التنبيه (افتراضي 5)</label><input id="itemLimit" type="number" min="0" value="5"></div>
+ </div><div class="actions"><button class="btn" onclick="addItem()">حفظ الصنف</button><button class="btn gold" onclick="seedInventory()">إضافة الأصناف الأساسية</button></div></div>
+ <div class="panel"><h3>قائمة المخزون</h3><div id="inventoryAlert"></div><div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية الموجودة</th><th>الكمية المطلوبة</th><th>الحالة</th><th class="no-print">إجراء</th></tr></thead><tbody id="inventoryTable"></tbody></table></div></div>
+</section>
+<section id="complaints" class="page hidden">
+ <div class="pagehead"><div><h2>شكاوى الزبائن</h2><div class="sub">سجل المشكلة والإجراء المتخذ ورضا العميل</div></div><button class="btn secondary no-print" onclick="exportPage('تقرير شكاوى الزبائن')">تصدير PDF</button></div>
+ <div class="panel no-print"><h3>تسجيل شكوى جديدة</h3><div class="formgrid">
+  <div class="field"><label>اسم الزبون</label><input id="customerName" placeholder="اسم الزبون"></div><div class="field"><label>رقم الطاولة</label><input id="tableNo" placeholder="رقم الطاولة"></div>
+  <div class="field"><label>نوع الشكوى</label><select id="complaintType"><option>أكل بارد</option><option>تأخير</option><option>أكل غير نظيف</option><option>تعامل سيئ</option><option>أخرى</option></select></div><div class="field"><label>هل الزبون راضٍ؟</label><select id="customerSatisfied"><option value="نعم">نعم</option><option value="لا">لا</option><option value="بانتظار التأكيد">بانتظار التأكيد</option></select></div>
+  <div class="field full"><label>الحل الذي تم اتخاذه</label><textarea id="complaintSolution" placeholder="اكتب كيف تمت معالجة الشكوى..."></textarea></div>
+ </div><div class="actions"><button class="btn" onclick="addComplaint()">حفظ الشكوى</button></div></div>
+ <div class="panel"><h3>سجل الشكاوى</h3><div class="tablewrap"><table><thead><tr><th>التاريخ والوقت</th><th>الزبون</th><th>الطاولة</th><th>نوع الشكوى</th><th>الحل</th><th>رضا الزبون</th><th class="no-print">إجراء</th></tr></thead><tbody id="complaintsTable"></tbody></table></div></div>
+</section>
+<section id="report" class="page hidden">
+ <div class="pagehead"><div><h2>تقرير نهاية اليوم</h2><div class="sub">أدخل الأرقام والملاحظات ثم صدّر التقرير PDF</div></div><button class="btn secondary no-print" onclick="exportPage('تقرير نهاية اليوم')">تصدير PDF</button></div>
+ <div class="panel"><div class="reporthead"><h2 id="printRestaurant">تقرير نهاية اليوم</h2><div id="printMeta"></div></div>
+ <div class="formgrid no-print">
+  <div class="field"><label>اسم المطعم</label><input id="restaurantName" placeholder="اكتب اسم المطعم"></div><div class="field"><label>اسم المشرف</label><input id="supervisorName" placeholder="اسم المشرف"></div>
+  <div class="field"><label>التاريخ</label><input id="reportDate" type="date"></div><div class="field"><label>عدد الطلبات</label><input id="ordersCount" type="number" min="0" value="0"></div>
+  <div class="field"><label>إجمالي المبيعات (ريال)</label><input id="sales" type="number" min="0" step="0.01" value="0"></div><div class="field"><label>إجمالي المصاريف (ريال)</label><input id="expenses" type="number" min="0" step="0.01" value="0"></div>
+  <div class="field"><label>صافي الربح (يحسب تلقائياً)</label><input id="netProfit" readonly value="0.00"></div>
+  <div class="field"><label>عدد العمال الحاضرين</label><input id="reportPresent" readonly value="0"></div><div class="field"><label>عدد العمال الغائبين</label><input id="reportAbsent" readonly value="0"></div>
+  <div class="field full"><label>أهم الشكاوى وكيف تم حلها</label><textarea id="reportComplaints" placeholder="ملخص الشكاوى والحلول..."></textarea></div>
+  <div class="field full"><label>النواقص في المخزون</label><textarea id="reportStock" placeholder="الأصناف التي تحتاج إلى شراء..."></textarea></div>
+  <div class="field full"><label>ملاحظات المشرف للمدير</label><textarea id="supervisorNotes" placeholder="ملاحظات وتوصيات..."></textarea></div>
+ </div>
+ <div class="print-only" id="printReport"></div>
+ <div class="actions no-print"><button class="btn" onclick="saveReport()">حفظ التقرير</button><button class="btn gold" onclick="exportPage('تقرير نهاية اليوم')">تصدير / طباعة PDF</button><button class="btn secondary" onclick="shareReport()">مشاركة التقرير</button></div>
+ <div class="sub no-print" style="margin-top:10px">لإنشاء PDF اختر «حفظ بتنسيق PDF» من خيارات الطباعة. تبقى بياناتك محفوظة على هذا المتصفح.</div>
+ <div class="print-only" style="margin-top:50px">اسم المشرف: ____________________　 التوقيع: ____________________</div>
+ </div>
+</section>
+</main><div class="footer">مدير المطعم · تُحفظ البيانات محلياً على هذا الجهاز والمتصفح</div>
+</div>
+<script>
+const KEY='restaurant_supervisor_app_v1';
+const today=()=>new Date().toISOString().slice(0,10);
+let db=JSON.parse(localStorage.getItem(KEY)||'null')||{workers:[],inventory:[],complaints:[],report:{restaurantName:'',supervisorName:'',reportDate:today(),ordersCount:0,sales:0,expenses:0,reportComplaints:'',reportStock:'',supervisorNotes:''}};
+function persist(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showPage(p){document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));document.getElementById(p).classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));window.scrollTo(0,0);render()}
+document.getElementById('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)showPage(b.dataset.page)});
+function addWorker(){let n=workerName.value.trim();if(!n)return alert('اكتب اسم العامل أولاً');db.workers.push({id:Date.now(),name:n,in:checkIn.value,out:checkOut.value,status:workerStatus.value});workerName.value='';checkIn.value='';checkOut.value='';persist()}
+function setWorker(id,status){let w=db.workers.find(x=>x.id===id);if(w)w.status=status;persist()}
+function delWorker(id){if(confirm('حذف سجل العامل؟')){db.workers=db.workers.filter(x=>x.id!==id);persist()}}
+function addItem(){let n=itemName.value.trim(),q=Number(itemQty.value),need=Number(itemNeed.value),lim=Number(itemLimit.value||5);if(!n||itemQty.value===''||itemNeed.value==='')return alert('أكمل اسم الصنف والكميات');let old=db.inventory.find(x=>x.name.toLowerCase()===n.toLowerCase());if(old){old.qty=q;old.need=need;old.limit=lim}else db.inventory.push({id:Date.now(),name:n,qty:q,need:need,limit:lim});itemName.value='';itemQty.value='';itemNeed.value='';persist()}
+function delItem(id){if(confirm('حذف الصنف من المخزون؟')){db.inventory=db.inventory.filter(x=>x.id!==id);persist()}}
+function seedInventory(){let names=['رز','دجاج','لحم','زيت','خضار','مشروبات غازية','خبز','بهارات','صحون','أكياس'];names.forEach(n=>{if(!db.inventory.some(x=>x.name===n))db.inventory.push({id:Date.now()+Math.random(),name:n,qty:0,need:5,limit:5})});persist()}
+function addComplaint(){let name=customerName.value.trim(),table=tableNo.value.trim(),solution=complaintSolution.value.trim();if(!name||!table||!solution)return alert('أكمل اسم الزبون ورقم الطاولة والحل');db.complaints.unshift({id:Date.now(),date:new Date().toLocaleString('ar-SA'),name,table,type:complaintType.value,solution,satisfied:customerSatisfied.value});customerName.value='';tableNo.value='';complaintSolution.value='';persist()}
+function delComplaint(id){if(confirm('حذف الشكوى؟')){db.complaints=db.complaints.filter(x=>x.id!==id);persist()}}
+function counts(){return {present:db.workers.filter(x=>x.status==='حاضر'||x.status==='متأخر').length,absent:db.workers.filter(x=>x.status==='غايب').length}}
+function reportFromInputs(){let r=db.report;['restaurantName','supervisorName','reportDate','ordersCount','sales','expenses','reportComplaints','reportStock','supervisorNotes'].forEach(k=>{let el=document.getElementById(k);if(el)r[k]=el.value});r.ordersCount=Number(r.ordersCount||0);r.sales=Number(r.sales||0);r.expenses=Number(r.expenses||0);return r}
+function saveReport(){reportFromInputs();persist();alert('تم حفظ التقرير')}
+function fillReport(){let r=db.report;Object.keys(r).forEach(k=>{let el=document.getElementById(k);if(el&&document.activeElement!==el)el.value=r[k]??''});let c=counts();reportPresent.value=c.present;reportAbsent.value=c.absent;netProfit.value=(Number(sales.value||0)-Number(expenses.value||0)).toFixed(2);document.getElementById('printRestaurant').textContent=r.restaurantName||'تقرير نهاية اليوم';document.getElementById('printMeta').textContent='التاريخ: '+(r.reportDate||today())+'　 |　 المشرف: '+(r.supervisorName||'—');document.getElementById('printReport').innerHTML=`<p><b>اسم المطعم:</b> ${esc(r.restaurantName||'—')}　 <b>التاريخ:</b> ${esc(r.reportDate||today())}　 <b>المشرف:</b> ${esc(r.supervisorName||'—')}</p><table><tr><th>البيان</th><th>القيمة</th></tr><tr><td>عدد الطلبات</td><td>${Number(r.ordersCount||0)}</td></tr><tr><td>الحاضرون</td><td>${c.present}</td></tr><tr><td>الغائبون</td><td>${c.absent}</td></tr><tr><td>إجمالي المبيعات</td><td>${Number(r.sales||0).toFixed(2)} ريال</td></tr><tr><td>إجمالي المصاريف</td><td>${Number(r.expenses||0).toFixed(2)} ريال</td></tr><tr><td>صافي الربح</td><td>${(Number(r.sales||0)-Number(r.expenses||0)).toFixed(2)} ريال</td></tr></table><p><b>أهم الشكاوى وحلولها:</b><br>${esc(r.reportComplaints||'—')}</p><p><b>نواقص المخزون:</b><br>${esc(r.reportStock||'—')}</p><p><b>ملاحظات المشرف:</b><br>${esc(r.supervisorNotes||'—')}</p>`}
+function render(){let c=counts();dSales.textContent=(Number(db.report.sales||0)).toLocaleString('ar-SA')+' ر.س';dOrders.textContent=Number(db.report.ordersCount||0);dComplaints.textContent=db.complaints.length;dPresent.textContent=c.present;dAbsentHint.textContent=c.absent+' غائب';workersTable.innerHTML=db.workers.length?db.workers.map(w=>`<tr><td>${esc(w.name)}</td><td>${esc(w.in||'—')}</td><td>${esc(w.out||'—')}</td><td><span class="pill ${w.status==='غايب'?'red':w.status==='متأخر'?'gold':''}">${esc(w.status)}</span></td><td class="no-print"><div class="rowbtn"><button class="btn small secondary" onclick="setWorker(${w.id},'حاضر')">حاضر</button><button class="btn small gold" onclick="setWorker(${w.id},'متأخر')">متأخر</button><button class="btn small danger" onclick="setWorker(${w.id},'غايب')">غايب</button><button class="btn small danger" onclick="delWorker(${w.id})">حذف</button></div></td></tr>`).join(''):'<tr><td colspan="5" class="empty">لا توجد سجلات عمال بعد</td></tr>';
+let low=db.inventory.filter(x=>x.qty<=x.limit);inventoryAlert.innerHTML=low.length?`<div class="notice">تنبيه: ${low.map(x=>esc(x.name)).join('، ')} — الكمية وصلت إلى حد التنبيه أو أقل.</div>`:'';dashLow.innerHTML=low.length?low.map(x=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><b>${esc(x.name)}</b> — المتبقي: <span class="low">${x.qty}</span></div>`).join(''):'لا توجد أصناف وصلت إلى حد التنبيه.';inventoryTable.innerHTML=db.inventory.length?db.inventory.map(x=>`<tr><td>${esc(x.name)}</td><td class="${x.qty<=x.limit?'low':''}">${x.qty}</td><td>${x.need}</td><td><span class="pill ${x.qty<=x.limit?'red':''}">${x.qty<=x.limit?'قارب على النفاد':'متوفر'}</span></td><td class="no-print"><button class="btn small danger" onclick="delItem(${x.id})">حذف</button></td></tr>`).join(''):'<tr><td colspan="5" class="empty">لا توجد أصناف. يمكنك إضافة الأصناف الأساسية.</td></tr>';
+complaintsTable.innerHTML=db.complaints.length?db.complaints.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.name)}</td><td>${esc(x.table)}</td><td>${esc(x.type)}</td><td>${esc(x.solution)}</td><td>${esc(x.satisfied)}</td><td class="no-print"><button class="btn small danger" onclick="delComplaint(${x.id})">حذف</button></td></tr>`).join(''):'<tr><td colspan="7" class="empty">لا توجد شكاوى مسجلة</td></tr>';fillReport()}
+function exportPage(title){let active=document.querySelector('.page:not(.hidden)');let old=document.title;document.title=title+' - '+(db.report.restaurantName||'مدير المطعم');window.print();document.title=old}
+async function shareReport(){reportFromInputs();persist();let r=db.report;let textMsg=`تقرير نهاية اليوم\nالمطعم: ${r.restaurantName||'—'}\nالتاريخ: ${r.reportDate}\nالمشرف: ${r.supervisorName||'—'}\nالمبيعات: ${r.sales} ريال\nالمصاريف: ${r.expenses} ريال\nصافي الربح: ${(r.sales-r.expenses).toFixed(2)} ريال\nالطلبات: ${r.ordersCount}\nالحاضرون: ${counts().present} | الغائبون: ${counts().absent}\nملاحظات: ${r.supervisorNotes||'—'}`;try{if(navigator.share){await navigator.share({title:'تقرير نهاية اليوم',text:textMsg});return}}catch(e){if(e.name==='AbortError')return}window.open('https://wa.me/?text='+encodeURIComponent(textMsg),'_blank')}
+document.querySelectorAll('#report input,#report textarea').forEach(el=>el.addEventListener('input',()=>{if(el.id==='sales'||el.id==='expenses')netProfit.value=(Number(sales.value||0)-Number(expenses.value||0)).toFixed(2)}));
+document.getElementById('todayLabel').textContent=new Date().toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+reportDate.value=today();if(!db.report.reportDate)db.report.reportDate=today();render();
+</script>
+</body>
+</html>
