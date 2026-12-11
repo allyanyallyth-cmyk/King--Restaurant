@@ -42,6 +42,83 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Add Android native share sheet without changing app features
+        run: |
+          mkdir -p android/app/src/main/java/com/restaurant/supervisor
+          cat > android/app/src/main/java/com/restaurant/supervisor/MainActivity.java <<'EOF'
+          package com.restaurant.supervisor;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getBridge().getWebView().addJavascriptInterface(new ShareBridge(this), "AndroidBridge");
+              }
+          }
+          EOF
+          cat > android/app/src/main/java/com/restaurant/supervisor/ShareBridge.java <<'EOF'
+          package com.restaurant.supervisor;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.webkit.JavascriptInterface;
+          import android.widget.Toast;
+
+          public class ShareBridge {
+              private final Activity activity;
+              ShareBridge(Activity activity) { this.activity = activity; }
+
+              @JavascriptInterface
+              public void shareNative(String text) {
+                  activity.runOnUiThread(() -> {
+                      try {
+                          Intent send = new Intent(Intent.ACTION_SEND);
+                          send.setType("text/plain");
+                          send.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+                          activity.startActivity(Intent.createChooser(send, "مشاركة تقرير المطعم"));
+                      } catch (Exception ex) {
+                          Toast.makeText(activity, "تعذر فتح قائمة المشاركة", Toast.LENGTH_LONG).show();
+                      }
+                  });
+              }
+          }
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("www/index.html")
+          html = p.read_text(encoding="utf-8")
+          marker = "</script>"
+          if marker not in html:
+              raise SystemExit("لم يتم العثور على نهاية سكربت التطبيق")
+          override = r"""
+          // Android native share-sheet bridge: keep the existing report text and open Android's app chooser.
+          window.triggerNativeShare = async function () {
+              const text = document.getElementById('share-preview-text')?.value || '';
+              if (window.AndroidBridge && typeof AndroidBridge.shareNative === 'function') {
+                  AndroidBridge.shareNative(text);
+                  if (typeof setShareStatus === 'function') setShareStatus('تم فتح قائمة مشاركة التقرير. اختر واتساب أو أي تطبيق آخر.');
+                  return;
+              }
+              if (navigator.share) {
+                  try {
+                      await navigator.share({ title: 'تقرير المطعم', text });
+                      if (typeof setShareStatus === 'function') setShareStatus('تمت المشاركة.');
+                      return;
+                  } catch (err) {
+                      if (err && err.name === 'AbortError') return;
+                  }
+              }
+              const copied = typeof copyTextSilently === 'function' ? await copyTextSilently(text) : false;
+              if (typeof setShareStatus === 'function') setShareStatus(copied ? 'تعذرت نافذة المشاركة؛ تم نسخ نص التقرير.' : 'المشاركة غير مدعومة في هذا المتصفح.', true);
+          };
+          """
+          head, tail = html.rsplit(marker, 1)
+          p.write_text(head + override + "\n" + marker + tail, encoding="utf-8")
+          PY
+
       - name: Sync web assets
         run: npx cap sync android
 
