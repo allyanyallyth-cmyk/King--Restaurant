@@ -1,1 +1,1 @@
-Run APK build after correcting native share patch line.
+Trigger final accounting patch build with corrected Python script.
