@@ -238,7 +238,7 @@ jobs:
           node - <<'JS'
           const fs = require('fs');
           const html = fs.readFileSync('www/index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(m => m[1]).filter(x => x.trim());
+          const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m => m[1]).filter(x => x.trim());
           for (const script of scripts) new Function(script);
           if (!html.includes('./vendor/html2pdf.bundle.min.js')) throw new Error('Bundled PDF library missing');
           if (!html.includes('AndroidBridge.sharePdf(base64, fileName)')) throw new Error('Native PDF share hook missing');
