@@ -42,6 +42,21 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Inspect accounting report source before patch
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("www/index.html")
+          t=p.read_text(encoding="utf-8")
+          terms=["مرتجع","المرتجعات","كاش","الشبكة","ضيافة","صافي الربح","shareReport","printReport","netProfit"]
+          for term in terms:
+              print("\\n===== TERM:",term,"=====")
+              for m in list(re.finditer(re.escape(term),t,re.I))[:8]:
+                  a=max(0,m.start()-450); b=min(len(t),m.end()+650)
+                  print(t[a:b].replace("\\n"," ")[:1200])
+          PY
+
       - name: Add Android native share sheet without changing app features
         run: |
           mkdir -p android/app/src/main/java/com/restaurant/supervisor
