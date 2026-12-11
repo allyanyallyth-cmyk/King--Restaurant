@@ -39,6 +39,15 @@ replace_once('''            <div class="bg-slate-50 rounded-2xl p-3 border borde
             </div>
           </div>''', 'insert computed metrics')
 
+replace_once("supervisorName: 'أحمد محمد'", "supervisorName: 'صلاح العلياني'", 'default supervisor name')
+replace_once("""          const merged = { ...DEFAULT_STATE, ...parsed };
+          if (parsed.cashSales === undefined""", """          const merged = { ...DEFAULT_STATE, ...parsed };
+          // Migrate the old built-in default only; retain any name explicitly entered by the user.
+          if (!parsed.supervisorName || parsed.supervisorName === 'أحمد محمد') {
+            merged.supervisorName = 'صلاح العلياني';
+          }
+          if (parsed.cashSales === undefined""", 'migrate old default supervisor name')
+
 replace_once('<span class="text-xs font-bold text-emerald-800">إجمالي المبيعات (تلقائي)</span>', '<span class="text-xs font-bold text-emerald-800">إجمالي المبيعات قبل المرتجع (تلقائي)</span>', 'gross sales label')
 
 helper = '''
