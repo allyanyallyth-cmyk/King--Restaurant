@@ -1,1 +1,1 @@
-Trigger corrected workflow after fixing YAML line endings.
+Trigger verified corrected accounting build after YAML repair.
