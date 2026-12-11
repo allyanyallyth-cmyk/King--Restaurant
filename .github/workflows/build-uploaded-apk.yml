@@ -120,8 +120,7 @@ jobs:
           };
           """
           head, tail = html.rsplit(marker, 1)
-          p.write_text(head + override + "
-" + marker + tail, encoding="utf-8")
+          p.write_text(head + override + "\\n" + marker + tail, encoding="utf-8")
           PY
 
       - name: Sync web assets
