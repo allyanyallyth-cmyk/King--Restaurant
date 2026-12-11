@@ -1,0 +1,6 @@
+{
+  "appId": "com.restaurant.supervisor",
+  "appName": "مشرف المطعم",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
