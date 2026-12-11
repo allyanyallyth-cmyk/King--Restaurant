@@ -5,7 +5,7 @@ on:
   push:
     paths:
       - 'restaurant_supervisor_apk_ready (2).zip'
-      - '.github/workflows/build-uploaded-apk.yml'
+      - '.github/workflows/build-uploaded-apk.yml'\n      - 'accounting-build.trigger'
 
 permissions:
   contents: read
