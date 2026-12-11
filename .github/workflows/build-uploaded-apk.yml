@@ -1,14 +1,10 @@
-name: Build APK from uploaded Capacitor source
+name: Build APK from original uploaded Capacitor source
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'index.html'
-      - 'www/**'
-      - 'package.json'
-      - 'capacitor.config.json'
-      - '.github/workflows/build-uploaded-apk.yml'
+      - 'restaurant_supervisor_apk_ready.zip'
 
 permissions:
   contents: read
@@ -20,6 +16,14 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Verify and extract original source
+        run: |
+          test -f restaurant_supervisor_apk_ready.zip
+          unzip -o restaurant_supervisor_apk_ready.zip -d .
+          test -f package.json
+          test -f capacitor.config.json
+          test -f www/index.html
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -30,14 +34,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Restore original web source
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y brotli
-          mkdir -p www
-          brotli --decompress --force source/www/index.html.br --output www/index.html
-          cp www/index.html index.html
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
