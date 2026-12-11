@@ -6,6 +6,7 @@ on:
     paths:
       - 'restaurant_supervisor_apk_ready (2).zip'
       - '.github/workflows/build-uploaded-apk.yml'
+      - 'accounting-inspection.trigger'
 
 permissions:
   contents: read
@@ -41,6 +42,13 @@ jobs:
 
       - name: Generate Android project
         run: npx cap add android
+
+      - name: Upload extracted source for safe accounting review
+        uses: actions/upload-artifact@v4
+        with:
+          name: accounting-source-review
+          path: www/index.html
+          if-no-files-found: error
 
       - name: Inspect accounting report source before patch
         run: |
