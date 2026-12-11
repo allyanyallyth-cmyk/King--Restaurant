@@ -1,1 +1,1 @@
-Build trigger for the accounting report update.\n
+Trigger corrected workflow after fixing YAML line endings.
