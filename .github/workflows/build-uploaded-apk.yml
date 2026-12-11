@@ -19,8 +19,8 @@ jobs:
 
       - name: Verify and extract original source
         run: |
-          test -f restaurant_supervisor_apk_ready (2).zip
-          unzip -o restaurant_supervisor_apk_ready (2).zip -d .
+          test -f 'restaurant_supervisor_apk_ready (2).zip'
+          unzip -o 'restaurant_supervisor_apk_ready (2).zip' -d .
           test -f package.json
           test -f capacitor.config.json
           test -f www/index.html
