@@ -7,6 +7,7 @@ on:
       - 'restaurant_supervisor_apk_ready (2).zip'
       - '.github/workflows/build-uploaded-apk.yml'
       - 'scripts/patch-accounting.py'
+      - 'scripts/fix-pdf-capture.py'
       - 'accounting-build.trigger'
 
 permissions:
