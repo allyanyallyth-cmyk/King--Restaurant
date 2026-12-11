@@ -45,6 +45,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void sharePdf(String html,String filename) {
             runOnUiThread(() -> createAndSharePdf(html,filename));
         }
+        @JavascriptInterface public void shareWhatsAppText(String text) {
+            runOnUiThread(() -> shareTextToWhatsApp(text));
+        }
         @JavascriptInterface public void shareBackup(String json) {
             runOnUiThread(() -> createAndShareBackup(json));
         }
@@ -79,6 +82,25 @@ public class MainActivity extends Activity {
             webView.evaluateJavascript("applyBackup(" + org.json.JSONObject.quote(json) + ")", null);
         } catch (Exception ex) {
             Toast.makeText(this, "تعذرت قراءة النسخة الاحتياطية: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void shareTextToWhatsApp(String text) {
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+            send.setPackage("com.whatsapp");
+            try {
+                startActivity(send);
+            } catch (android.content.ActivityNotFoundException noWhatsApp) {
+                Intent chooser = new Intent(Intent.ACTION_SEND);
+                chooser.setType("text/plain");
+                chooser.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+                startActivity(Intent.createChooser(chooser, "إرسال التقرير النصي"));
+            }
+        } catch (Exception ex) {
+            Toast.makeText(this, "تعذر فتح واتساب: " + ex.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -142,7 +164,17 @@ public class MainActivity extends Activity {
                         send.putExtra(Intent.EXTRA_STREAM,uri);
                         send.putExtra(Intent.EXTRA_SUBJECT,"تقرير المطعم");
                         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        startActivity(Intent.createChooser(send,"مشاركة تقرير PDF"));
+                        send.setPackage("com.whatsapp");
+                        try {
+                            startActivity(send);
+                        } catch (android.content.ActivityNotFoundException noWhatsApp) {
+                            Intent chooser=new Intent(Intent.ACTION_SEND);
+                            chooser.setType("application/pdf");
+                            chooser.putExtra(Intent.EXTRA_STREAM,uri);
+                            chooser.putExtra(Intent.EXTRA_SUBJECT,"تقرير المطعم");
+                            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(Intent.createChooser(chooser,"مشاركة تقرير PDF"));
+                        }
                     } catch(Exception ex) {
                         Toast.makeText(MainActivity.this,"تعذر إنشاء ملف PDF: "+ex.getMessage(),Toast.LENGTH_LONG).show();
                     } finally {
