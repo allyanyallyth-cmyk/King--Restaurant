@@ -5,7 +5,8 @@ on:
   push:
     paths:
       - 'restaurant_supervisor_apk_ready (2).zip'
-      - '.github/workflows/build-uploaded-apk.yml'\n      - 'accounting-build.trigger'
+      - '.github/workflows/build-uploaded-apk.yml'
+      - 'accounting-build.trigger'
 
 permissions:
   contents: read
@@ -42,7 +43,10 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
-      - name: Apply verified accounting formulas and report layout\n        run: python3 scripts/patch-accounting.py\n\n      - name: Add Android native share sheet without changing app features
+      - name: Apply verified accounting formulas and report layout
+        run: python3 scripts/patch-accounting.py
+
+      - name: Add Android native share sheet without changing app features
         run: |
           mkdir -p android/app/src/main/java/com/restaurant/supervisor
           cat > android/app/src/main/java/com/restaurant/supervisor/MainActivity.java <<'EOF'
@@ -116,7 +120,8 @@ jobs:
           };
           """
           head, tail = html.rsplit(marker, 1)
-          p.write_text(head + override + "\n" + marker + tail, encoding="utf-8")
+          p.write_text(head + override + "
+" + marker + tail, encoding="utf-8")
           PY
 
       - name: Sync web assets
