@@ -206,7 +206,7 @@ return lines.join(String.fromCharCode(10));
 }
 function currentWhatsAppReportText(){
 reportFromInputs();readCashInputs();
-const r=Object.assign({},db.report,{cashier:db.cashier,cashMetrics:cashMetrics(),workers:todayWorkers(),handovers:(db.handovers||[]).filter(x=>x.day===today()),complaints:db.complaints.filter(x=>!x.day||x.day===today()),...counts(),inventory:db.inventory.map(x=>{const m=inventoryMetrics(x);return {name:x.name,required:m.required,hasReportedUsage:m.hasReported,shrinkage:m.variance}})});
+const r=Object.assign({},db.report,{cashier:db.cashier,cashMetrics:cashMetrics(),workers:todayWorkers(),handovers:(db.handovers||[]).filter(x=>x.day===today()),complaints:db.complaints.filter(x=>!x.day||x.day===today()),cashierDocs:(db.cashierDocs||[]).filter(x=>x.day===today()),kitchen:todayKitchen(),...counts(),inventory:db.inventory.map(x=>{const m=inventoryMetrics(x);return {name:x.name,required:m.required,hasReportedUsage:m.hasReported,shrinkage:m.variance}})});
 return whatsappText(r);
 }
 function sendWhatsAppTextReport(){
