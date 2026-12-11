@@ -6,6 +6,7 @@ on:
     paths:
       - 'restaurant_supervisor_apk_ready (2).zip'
       - '.github/workflows/build-uploaded-apk.yml'
+      - 'scripts/patch-accounting.py'
       - 'accounting-build.trigger'
 
 permissions:
