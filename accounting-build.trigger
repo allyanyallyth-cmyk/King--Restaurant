@@ -1,1 +1,1 @@
-Trigger verified corrected accounting build after YAML repair.
+Run APK build after correcting native share patch line.
