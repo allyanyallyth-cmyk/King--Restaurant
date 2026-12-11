@@ -65,6 +65,44 @@ jobs:
       - name: Apply verified accounting formulas and report layout
         run: python3 scripts/patch-accounting.py
 
+      - name: Fix PDF capture target so the rendered report is not blank
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("www/index.html")
+          s = p.read_text(encoding="utf-8")
+          old = """      wrapper.style.position = 'fixed';
+      wrapper.style.left = '-9999px';
+      wrapper.style.top = '0';
+      wrapper.style.width = '760px';"""
+          new = """      // Keep the capture node inside the WebView viewport. html2canvas can
+      // produce a white page when the source element is positioned far off-screen.
+      wrapper.style.position = 'fixed';
+      wrapper.style.left = '0';
+      wrapper.style.top = '0';
+      wrapper.style.zIndex = '2147483647';
+      wrapper.style.pointerEvents = 'none';
+      wrapper.style.width = '760px';"""
+          if s.count(old) != 1:
+              raise SystemExit(f"Expected one off-screen PDF capture target, found {s.count(old)}")
+          s = s.replace(old, new, 1)
+          old2 = """        const blob = await window.html2pdf().set(opt).from(wrapper).outputPdf('blob');
+        return blob;"""
+          new2 = """        const blob = await window.html2pdf().set(opt).from(wrapper).outputPdf('blob');
+        if (!blob || blob.size < 3000) {
+          throw new Error('PDF output is empty or too small to contain the report');
+        }
+        const signature = await blob.slice(0, 5).text();
+        if (signature !== '%PDF-') {
+          throw new Error('Generated file is not a valid PDF');
+        }
+        return blob;"""
+          if s.count(old2) != 1:
+              raise SystemExit(f"Expected one PDF output block, found {s.count(old2)}")
+          s = s.replace(old2, new2, 1)
+          p.write_text(s, encoding="utf-8")
+          PY
+
       - name: Add Android native text and PDF sharing
         run: |
           mkdir -p android/app/src/main/java/com/restaurant/supervisor
