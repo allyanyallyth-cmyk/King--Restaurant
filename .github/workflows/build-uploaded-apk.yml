@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'restaurant_supervisor_apk_ready.zip'
+      - 'restaurant_supervisor_apk_ready (2).zip'
 
 permissions:
   contents: read
@@ -18,8 +18,8 @@ jobs:
 
       - name: Verify and extract original source
         run: |
-          test -f restaurant_supervisor_apk_ready.zip
-          unzip -o restaurant_supervisor_apk_ready.zip -d .
+          test -f restaurant_supervisor_apk_ready (2).zip
+          unzip -o restaurant_supervisor_apk_ready (2).zip -d .
           test -f package.json
           test -f capacitor.config.json
           test -f www/index.html
