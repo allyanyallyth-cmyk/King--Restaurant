@@ -30,9 +30,6 @@ jobs:
           test -f capacitor.config.json
           test -f www/index.html
 
-      - name: Inspect original cashier return fields before patching
-        run: python3 scripts/inspect-returns-source.py
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -94,6 +91,9 @@ jobs:
 
       - name: Apply verified accounting formulas and report layout
         run: python3 scripts/patch-accounting.py
+
+      - name: Separate cash returns from erroneous pre-payment void invoices
+        run: python3 scripts/patch-void-invoices.py
 
       - name: Group end-of-day financial report and format stock shortages
         run: python3 scripts/patch-eod-report-layout.py
