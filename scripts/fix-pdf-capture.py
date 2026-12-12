@@ -28,12 +28,40 @@ new_output = """        if (!html || html.replace(/<[^>]*>/g, '').trim().length 
           throw new Error('مساحة التقرير غير صالحة للتصوير؛ أعد فتح التقرير وحاول مجدداً');
         }
 
-        // Render once, inspect the actual canvas, then build the PDF from that same canvas.
-        // A valid %PDF header alone does not prove that the report was painted.
-        const worker = window.html2pdf().set(opt).from(wrapper);
-        const canvas = await worker.toCanvas().get('canvas');
+        // Wait for the browser to finish layout, fonts and report images before capture.
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        const reportImages = Array.from(wrapper.querySelectorAll('img'));
+        await Promise.all(reportImages.map(img => {
+          if (img.complete) return Promise.resolve();
+          return new Promise(resolve => {
+            img.onload = resolve;
+            img.onerror = resolve;
+            setTimeout(resolve, 4000);
+          });
+        }));
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+        // Capture the report DOM directly. Passing the resulting canvas to html2pdf
+        // avoids html2pdf worker canvas-stage issues observed inside Android WebView.
+        if (typeof window.html2canvas !== 'function') {
+          throw new Error('مكتبة تصوير التقرير غير متاحة داخل التطبيق');
+        }
+        const canvas = await window.html2canvas(wrapper, {
+          ...opt.html2canvas,
+          width: Math.max(wrapper.scrollWidth, 760),
+          height: Math.max(wrapper.scrollHeight, 100),
+          windowWidth: Math.max(900, wrapper.scrollWidth),
+          windowHeight: Math.max(wrapper.scrollHeight + 200, 1400),
+          scrollX: 0,
+          scrollY: 0,
+          scale: 2,
+          backgroundColor: '#ffffff',
+          logging: true
+        });
         if (!canvas || canvas.width < 100 || canvas.height < 100) {
-          throw new Error('تعذر تصوير محتوى التقرير؛ مساحة الصورة الناتجة فارغة');
+          const cw = canvas ? canvas.width : 0;
+          const ch = canvas ? canvas.height : 0;
+          throw new Error('فشل تصوير التقرير: أبعاد الصورة ' + cw + '×' + ch + '، أبعاد التقرير ' + wrapper.scrollWidth + '×' + wrapper.scrollHeight);
         }
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) throw new Error('تعذر فحص صورة التقرير قبل حفظ PDF');
@@ -47,10 +75,10 @@ new_output = """        if (!html || html.replace(/<[^>]*>/g, '').trim().length 
           }
         }
         if (visiblePixels < 30) {
-          throw new Error('تم إيقاف إنشاء PDF لأن صورة التقرير بيضاء أو لا تحتوي على بيانات ظاهرة');
+          throw new Error('صورة التقرير التقطت لكنها بيضاء؛ تحقق من محتوى قالب التقرير');
         }
 
-        const blob = await worker.toPdf().outputPdf('blob');
+        const blob = await window.html2pdf().set(opt).from(canvas).toPdf().outputPdf('blob');
         if (!blob || blob.size < 3000) {
           throw new Error('PDF output is empty or too small to contain the report');
         }
