@@ -93,9 +93,6 @@ jobs:
       - name: Apply verified accounting formulas and report layout
         run: python3 scripts/patch-accounting.py
 
-      - name: Separate cash returns from erroneous pre-payment void invoices
-        run: python3 scripts/patch-void-invoices.py
-
       - name: Group end-of-day financial report and format stock shortages
         run: python3 scripts/patch-eod-report-layout.py
 
@@ -104,6 +101,9 @@ jobs:
 
       - name: Include attached invoice photos in the invoice PDF report
         run: python3 scripts/patch-invoice-photos.py
+
+      - name: Separate cash returns from erroneous pre-payment void invoices
+        run: python3 scripts/patch-void-invoices.py
 
       - name: Add Android native text and PDF sharing
         run: |
