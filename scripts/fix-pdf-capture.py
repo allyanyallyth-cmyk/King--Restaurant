@@ -6,20 +6,20 @@ source = path.read_text(encoding="utf-8")
 old_position = """      wrapper.style.position = 'fixed';
       wrapper.style.left = '-9999px';
       wrapper.style.top = '0';
-      wrapper.style.width = '760px';
-      wrapper.style.minWidth = '760px';
-      wrapper.style.maxWidth = '760px';
-      wrapper.style.margin = '0';
-      wrapper.style.padding = '0';
-      wrapper.style.boxSizing = 'border-box';
-      wrapper.style.overflow = 'visible';"""
+      wrapper.style.width = '760px';"""
 new_position = """      // Keep the report in a deterministic document layout for html2canvas.
       wrapper.style.position = 'absolute';
       wrapper.style.left = '0';
       wrapper.style.top = '0';
       wrapper.style.zIndex = '2147483647';
       wrapper.style.pointerEvents = 'none';
-      wrapper.style.width = '760px';"""
+      wrapper.style.width = '760px';
+      wrapper.style.minWidth = '760px';
+      wrapper.style.maxWidth = '760px';
+      wrapper.style.margin = '0';
+      wrapper.style.padding = '0';
+      wrapper.style.boxSizing = 'border-box';
+      wrapper.style.overflow = 'visible';""
 
 if source.count(old_position) != 1:
     raise SystemExit(f"Expected one original PDF capture target, found {source.count(old_position)}")
