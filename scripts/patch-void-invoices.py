@@ -72,7 +72,7 @@ once("""      const list = state.specialInvoices || [];
       const guestTotal = guests.reduce((a, b) => a + (Number(b.amount) || 0), 0);
 
       document.getElementById('inv-return-total').textContent = retTotal.toLocaleString('en-US');
-      document.getElementById('inv-return-count').textContent = \`\${returns.length} فاتورة\`;
+      document.getElementById('inv-return-count').textContent = \`${returns.length} فاتورة\`;
       document.getElementById('inv-guest-total').textContent = guestTotal.toLocaleString('en-US');""",
 """      const list = state.specialInvoices || [];
       const returns = list.filter(x => x.type === 'return'), voids = list.filter(x => x.type === 'void'), guests = list.filter(x => x.type === 'guest');
@@ -80,18 +80,18 @@ once("""      const list = state.specialInvoices || [];
       const voidTotal = voids.reduce((a, b) => a + (Number(b.amount) || 0), 0);
       const guestTotal = guests.reduce((a, b) => a + (Number(b.amount) || 0), 0);
       document.getElementById('inv-return-total').textContent = retTotal.toLocaleString('en-US');
-      document.getElementById('inv-return-count').textContent = \`\${returns.length} فاتورة\`;
+      document.getElementById('inv-return-count').textContent = \`${returns.length} فاتورة\`;
       document.getElementById('inv-void-total').textContent = voidTotal.toLocaleString('en-US');
-      document.getElementById('inv-void-count').textContent = \`\${voids.length} فاتورة\`;
+      document.getElementById('inv-void-count').textContent = \`${voids.length} فاتورة\`;
       document.getElementById('inv-guest-total').textContent = guestTotal.toLocaleString('en-US');""",'render invoice totals')
 once("        const isRet = inv.type === 'return';","        const isRet = inv.type === 'return';\n        const isVoid = inv.type === 'void';",'invoice void flag')
-once("\${isRet ? 'bg-rose-100 text-rose-800' : 'bg-indigo-100 text-indigo-800'}","\${isRet ? 'bg-rose-100 text-rose-800' : isVoid ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}",'invoice badge style')
-once("\${isRet ? 'فاتورة مرتجع' : 'ضيافة (ضيف موظف)'}","\${isRet ? 'مرتجع نقدي' : isVoid ? 'ملغي مسجل بالخطأ' : 'ضيافة (ضيف موظف)'}",'invoice badge label')
-once("\${isRet ? 'text-rose-700' : 'text-indigo-700'}","\${isRet ? 'text-rose-700' : isVoid ? 'text-amber-800' : 'text-indigo-700'}",'invoice amount color')
+once("${isRet ? 'bg-rose-100 text-rose-800' : 'bg-indigo-100 text-indigo-800'}","${isRet ? 'bg-rose-100 text-rose-800' : isVoid ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}",'invoice badge style')
+once("${isRet ? 'فاتورة مرتجع' : 'ضيافة (ضيف موظف)'}","${isRet ? 'مرتجع نقدي' : isVoid ? 'ملغي مسجل بالخطأ' : 'ضيافة (ضيف موظف)'}",'invoice badge label')
+once("${isRet ? 'text-rose-700' : 'text-indigo-700'}","${isRet ? 'text-rose-700' : isVoid ? 'text-amber-800' : 'text-indigo-700'}",'invoice amount color')
 once('<span class="text-xs font-bold text-slate-600">إجمالي المرتجعات:</span>','<span class="text-xs font-bold text-slate-600">إجمالي المرتجعات والملغيات:</span>','EOD total label')
 once("document.getElementById('eod-return-total').textContent = totals.returns.toLocaleString('en-US') + ' ريال';","document.getElementById('eod-return-total').textContent = totals.totalReturns.toLocaleString('en-US') + ' ريال';",'EOD total')
-once("\${inv.type === 'return' ? 'مرتجع' : 'ضيافة موظف'}","\${inv.type === 'return' ? 'مرتجع نقدي' : inv.type === 'void' ? 'ملغي مسجل بالخطأ' : 'ضيافة موظف'}",'PDF invoice type')
+once("${inv.type === 'return' ? 'مرتجع' : 'ضيافة موظف'}","${inv.type === 'return' ? 'مرتجع نقدي' : inv.type === 'void' ? 'ملغي مسجل بالخطأ' : 'ضيافة موظف'}",'PDF invoice type')
 once(".filter(inv => inv && inv.type === 'return' && (inv.photo || inv.image || inv.attachment || inv.imageData || inv.receiptImage))",".filter(inv => inv && (inv.type === 'return' || inv.type === 'void') && (inv.photo || inv.image || inv.attachment || inv.imageData || inv.receiptImage))",'PDF invoice images')
-once("فاتورة مرتجع \${escapeHtml(inv.invoiceNum || inv.number || '—')}","\${inv.type === 'void' ? 'فاتورة ملغاة بالخطأ' : 'فاتورة مرتجع نقدي'} \${escapeHtml(inv.invoiceNum || inv.number || '—')}",'PDF photo caption')
+once("فاتورة مرتجع ${escapeHtml(inv.invoiceNum || inv.number || '—')}","${inv.type === 'void' ? 'فاتورة ملغاة بالخطأ' : 'فاتورة مرتجع نقدي'} ${escapeHtml(inv.invoiceNum || inv.number || '—')}",'PDF photo caption')
 p.write_text(s,encoding='utf-8')
 print('Separate cash returns and erroneous pre-payment void invoices patched successfully.')
