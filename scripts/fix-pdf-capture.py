@@ -6,7 +6,13 @@ source = path.read_text(encoding="utf-8")
 old_position = """      wrapper.style.position = 'fixed';
       wrapper.style.left = '-9999px';
       wrapper.style.top = '0';
-      wrapper.style.width = '760px';"""
+      wrapper.style.width = '760px';
+      wrapper.style.minWidth = '760px';
+      wrapper.style.maxWidth = '760px';
+      wrapper.style.margin = '0';
+      wrapper.style.padding = '0';
+      wrapper.style.boxSizing = 'border-box';
+      wrapper.style.overflow = 'visible';"""
 new_position = """      // Keep the report in a deterministic document layout for html2canvas.
       wrapper.style.position = 'absolute';
       wrapper.style.left = '0';
@@ -50,7 +56,7 @@ new_output = """        if (!html || html.replace(/<[^>]*>/g, '').trim().length 
           ...opt.html2canvas,
           width: Math.max(wrapper.scrollWidth, 760),
           height: Math.max(wrapper.scrollHeight, 100),
-          windowWidth: Math.max(900, wrapper.scrollWidth),
+          windowWidth: Math.max(760, wrapper.scrollWidth),
           windowHeight: Math.max(wrapper.scrollHeight + 200, 1400),
           scrollX: 0,
           scrollY: 0,
@@ -78,7 +84,18 @@ new_output = """        if (!html || html.replace(/<[^>]*>/g, '').trim().length 
           throw new Error('صورة التقرير التقطت لكنها بيضاء؛ تحقق من محتوى قالب التقرير');
         }
 
-        const blob = await window.html2pdf().set(opt).from(canvas).toPdf().outputPdf('blob');
+        const pdfOpt = {
+          ...opt,
+          margin: [8, 8, 8, 8],
+          pagebreak: { mode: ['css', 'legacy'] },
+          jsPDF: {
+            ...(opt.jsPDF || {}),
+            unit: 'mm',
+            format: 'a4',
+            orientation: 'portrait'
+          }
+        };
+        const blob = await window.html2pdf().set(pdfOpt).from(canvas).toPdf().outputPdf('blob');
         if (!blob || blob.size < 3000) {
           throw new Error('PDF output is empty or too small to contain the report');
         }
@@ -97,7 +114,7 @@ new_canvas = """html2canvas: {
             scale: 2,
             useCORS: true,
             backgroundColor: '#ffffff',
-            windowWidth: 900,
+            windowWidth: 760,
             windowHeight: Math.max(wrapper.scrollHeight + 100, 1200),
             scrollX: 0,
             scrollY: 0
