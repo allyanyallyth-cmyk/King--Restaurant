@@ -90,7 +90,10 @@ once("${isRet ? 'فاتورة مرتجع' : 'ضيافة (ضيف موظف)'}","${
 once("${isRet ? 'text-rose-700' : 'text-indigo-700'}","${isRet ? 'text-rose-700' : isVoid ? 'text-amber-800' : 'text-indigo-700'}",'invoice amount color')
 once('<span class="text-xs font-bold text-slate-600">إجمالي المرتجعات:</span>','<span class="text-xs font-bold text-slate-600">إجمالي المرتجعات والملغيات:</span>','EOD total label')
 once("document.getElementById('eod-return-total').textContent = totals.returns.toLocaleString('en-US') + ' ريال';","document.getElementById('eod-return-total').textContent = totals.totalReturns.toLocaleString('en-US') + ' ريال';",'EOD total')
-once("${inv.type === 'return' ? 'مرتجع' : 'ضيافة موظف'}","${inv.type === 'return' ? 'مرتجع نقدي' : inv.type === 'void' ? 'ملغي مسجل بالخطأ' : 'ضيافة موظف'}",'PDF invoice type')
+old_pdf_type = "${inv.type === 'return' ? 'مرتجع' : 'ضيافة موظف'}"
+new_pdf_type = "${inv.type === 'return' ? 'مرتجع نقدي' : inv.type === 'void' ? 'ملغي مسجل بالخطأ' : 'ضيافة موظف'}"
+if s.count(old_pdf_type) < 1: raise SystemExit('PDF invoice type label not found')
+s = s.replace(old_pdf_type, new_pdf_type)
 once(".filter(inv => inv && inv.type === 'return' && (inv.photo || inv.image || inv.attachment || inv.imageData || inv.receiptImage))",".filter(inv => inv && (inv.type === 'return' || inv.type === 'void') && (inv.photo || inv.image || inv.attachment || inv.imageData || inv.receiptImage))",'PDF invoice images')
 once("فاتورة مرتجع ${escapeHtml(inv.invoiceNum || inv.number || '—')}","${inv.type === 'void' ? 'فاتورة ملغاة بالخطأ' : 'فاتورة مرتجع نقدي'} ${escapeHtml(inv.invoiceNum || inv.number || '—')}",'PDF photo caption')
 p.write_text(s,encoding='utf-8')
