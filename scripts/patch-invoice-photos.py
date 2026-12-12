@@ -22,7 +22,7 @@ old_row = """                  <td style="border:1px solid #cbd5e1; padding:8px;
                   <td style="border:1px solid #cbd5e1; padding:8px; font-weight:bold;">${Number(inv.amount).toLocaleString('en-US')} ريال</td>"""
 new_row = """                  <td style="border:1px solid #cbd5e1; padding:8px; line-height:1.6;">${escapeHtml(inv.reason)}</td>
                   <td style="border:1px solid #cbd5e1; padding:6px; text-align:center; vertical-align:middle;">
-                    ${(inv.photo || inv.image || inv.attachment || inv.imageData || inv.receiptImage)}
+                    ${(inv.photo || inv.image || inv.attachment || inv.imageData || inv.receiptImage)
                       ? `<img src="${inv.photo || inv.image || inv.attachment || inv.imageData || inv.receiptImage}" alt="صورة إثبات الفاتورة ${escapeHtml(inv.invoiceNum)}" style="display:block; width:76px; height:88px; max-width:76px; object-fit:contain; margin:0 auto; padding:3px; border:1px solid #cbd5e1; border-radius:7px; background:#fff;" />`
                       : '<span style="font-size:10px; color:#94a3b8;">لا يوجد مرفق</span>'}
                   </td>
