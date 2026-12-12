@@ -1,1 +1,1 @@
-Rebuild cumulative APK including return-invoice photo gallery in PDF. Build revision c71058a5d1ef8af8053c4457bda2aef09a9a7108.
+Rebuild cumulative APK with corrected return-invoice photo gallery. Revision af9d340cfe0e4145d120cb23eabebb020f21e391.
