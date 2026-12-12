@@ -3,3 +3,5 @@ Rebuild cumulative APK with grouped end-of-day report sections, conditional zero
 Inspect cashier returns and voids source before implementing distinct input and formulas.
 
 Separate cash refunds from pre-payment voids in cashier closeout and end-of-day reports; preserve Local Storage.
+
+Build cashier closeout with separate paid cash returns and pre-payment printed invoice voids.
