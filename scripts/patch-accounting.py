@@ -17,7 +17,7 @@ replace_once('''            <div class="bg-slate-50 rounded-2xl p-3 border borde
               </div>
             </div>
           </div>''', '''            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200 flex flex-col justify-center">
-              <span class="text-xs font-bold text-slate-500">صافي الربح النهائي (تلقائي)</span>
+              <span class="text-xs font-bold text-slate-500">صافي الإيراد النهائي (تلقائي)</span>
               <div class="flex items-baseline gap-1.5 mt-1">
                 <span id="eod-net-profit" class="text-xl font-extrabold text-teal-700">0</span>
                 <span class="text-xs font-bold text-slate-600">ريال</span>
@@ -53,19 +53,28 @@ replace_once('<span class="text-xs font-bold text-emerald-800">إجمالي ال
 helper = '''
     // Central accounting rules used consistently by the EOD screen, official PDF and WhatsApp.
     function getAccountingTotals() {
-      const cashSales = Number(state.cashSales) || 0;
-      const cardSales = Number(state.cardSales) || 0;
-      const grossSales = cashSales + cardSales;
-      const expenses = Number(state.expenses) || 0;
+      // Store currency arithmetic as integer halalas to avoid binary floating-point drift.
+      const minor = value => Math.round((Number(value) || 0) * 100);
+      const cashCents = minor(state.cashSales);
+      const cardCents = minor(state.cardSales);
+      const expenseCents = minor(state.expenses);
       const invoices = Array.isArray(state.specialInvoices) ? state.specialInvoices : [];
-      const returns = invoices.filter(x => x && x.type === 'return')
-        .reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
-      const hospitality = invoices.filter(x => x && x.type === 'guest')
-        .reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
-      const netSales = grossSales - returns;
-      const expectedCash = cashSales - returns - expenses;
-      const finalProfit = netSales - expenses - hospitality;
-      return { cashSales, cardSales, grossSales, returns, netSales, expenses, hospitality, expectedCash, finalProfit };
+      const returnCents = invoices.filter(x => x && x.type === 'return')
+        .reduce((sum, x) => sum + minor(x.amount), 0);
+      const hospitalityCents = invoices.filter(x => x && x.type === 'guest')
+        .reduce((sum, x) => sum + minor(x.amount), 0);
+      const grossCents = cashCents + cardCents;
+      const netSalesCents = grossCents - returnCents;
+      const expectedCashCents = cashCents - returnCents - expenseCents;
+      const finalRevenueCents = netSalesCents - expenseCents - hospitalityCents;
+      const money = cents => cents / 100;
+      return {
+        cashSales: money(cashCents), cardSales: money(cardCents),
+        grossSales: money(grossCents), returns: money(returnCents),
+        netSales: money(netSalesCents), expenses: money(expenseCents),
+        hospitality: money(hospitalityCents), expectedCash: money(expectedCashCents),
+        finalRevenue: money(finalRevenueCents), finalProfit: money(finalRevenueCents)
+      };
     }
 
 '''
@@ -108,11 +117,11 @@ new_rows = '''              <tr><th style="border:1px solid #cbd5e1; padding:8px
               <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9;">2. (-) يخصم: فواتير المرتجع (نقداً من الدرج)</th><td style="border:1px solid #cbd5e1; padding:8px; color:#b91c1c;">-${totals.returns.toLocaleString('en-US')} ريال</td></tr>
               <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9;">3. (=) صافي المبيعات</th><td style="border:1px solid #cbd5e1; padding:8px; font-weight:800;">${totals.netSales.toLocaleString('en-US')} ريال</td></tr>
               <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9;">4. تفاصيل التحصيل - الكاش الإجمالي</th><td style="border:1px solid #cbd5e1; padding:8px;">${totals.cashSales.toLocaleString('en-US')} ريال</td></tr>
-              <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9;">صافي الكاش المتوقع في الدرج (بعد المرتجع والمصاريف)</th><td style="border:1px solid #cbd5e1; padding:8px; font-weight:bold;">${totals.expectedCash.toLocaleString('en-US')} ريال</td></tr>
-              <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9;">الشبكة (دون خصم المرتجع)</th><td style="border:1px solid #cbd5e1; padding:8px;">${totals.cardSales.toLocaleString('en-US')} ريال</td></tr>
-              <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9;">5. (-) يخصم: إجمالي المصاريف</th><td style="border:1px solid #cbd5e1; padding:8px; color:#b91c1c;">-${totals.expenses.toLocaleString('en-US')} ريال</td></tr>
-              <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9;">6. (-) يخصم: ضيافة ضيوف الموظفين</th><td style="border:1px solid #cbd5e1; padding:8px; color:#b91c1c;">-${totals.hospitality.toLocaleString('en-US')} ريال</td></tr>
-              <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9;">7. (=) صافي الربح النهائي</th><td style="border:1px solid #cbd5e1; padding:8px; font-weight:800; color:${totals.finalProfit >= 0 ? '#0f766e' : '#b91c1c'};">${totals.finalProfit.toLocaleString('en-US')} ريال</td></tr>'''
+              <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9;">5. تفاصيل التحصيل - الشبكة (دون خصم المرتجع)</th><td style="border:1px solid #cbd5e1; padding:8px;">${totals.cardSales.toLocaleString('en-US')} ريال</td></tr>
+              <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9;">6. (-) يخصم: إجمالي المصاريف (من الدرج)</th><td style="border:1px solid #cbd5e1; padding:8px; color:#b91c1c;">-${totals.expenses.toLocaleString('en-US')} ريال</td></tr>
+              <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9;">7. (=) صافي الكاش المتوقع في الدرج</th><td style="border:1px solid #cbd5e1; padding:8px; font-weight:bold;">${totals.expectedCash.toLocaleString('en-US')} ريال</td></tr>
+              <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9;">8. (-) يخصم: ضيافة ضيوف الموظفين</th><td style="border:1px solid #cbd5e1; padding:8px; color:#b91c1c;">-${totals.hospitality.toLocaleString('en-US')} ريال</td></tr>
+              <tr><th style="border:1px solid #cbd5e1; padding:8px; background:#f1f5f9;">9. (=) صافي الإيراد النهائي</th><td style="border:1px solid #cbd5e1; padding:8px; font-weight:800; color:${totals.finalRevenue >= 0 ? '#0f766e' : '#b91c1c'};">${totals.finalRevenue.toLocaleString('en-US')} ريال</td></tr>'''
 replace_once(old_rows, new_rows, 'PDF ordered accounting rows')
 
 replace_once("""      const net = (Number(state.sales) || 0) - (Number(state.expenses) || 0);
@@ -137,13 +146,12 @@ replace_once("""      const net = (Number(state.sales) || 0) - (Number(state.exp
         `1) إجمالي المبيعات قبل المرتجع: ${totals.grossSales.toLocaleString('en-US')} ريال\\n` +
         `2) (-) فواتير المرتجع (كاش من الدرج): ${totals.returns.toLocaleString('en-US')} ريال\\n` +
         `3) (=) صافي المبيعات: ${totals.netSales.toLocaleString('en-US')} ريال\\n` +
-        `4) تفاصيل التحصيل:\\n` +
-        `   • الكاش الإجمالي: ${totals.cashSales.toLocaleString('en-US')} ريال\\n` +
-        `   • صافي الكاش المتوقع في الدرج بعد المرتجع والمصاريف: ${totals.expectedCash.toLocaleString('en-US')} ريال\\n` +
-        `   • الشبكة (دون خصم المرتجع): ${totals.cardSales.toLocaleString('en-US')} ريال\\n` +
-        `5) (-) إجمالي المصاريف: ${totals.expenses.toLocaleString('en-US')} ريال\\n` +
-        `6) (-) ضيافة ضيوف الموظفين: ${totals.hospitality.toLocaleString('en-US')} ريال\\n` +
-        `7) (=) *صافي الربح النهائي: ${totals.finalProfit.toLocaleString('en-US')} ريال*\\n` +
+        `4) تفاصيل التحصيل - الكاش الإجمالي: ${totals.cashSales.toLocaleString('en-US')} ريال\\n` +
+        `5) تفاصيل التحصيل - الشبكة (دون خصم المرتجع): ${totals.cardSales.toLocaleString('en-US')} ريال\\n` +
+        `6) (-) يخصم: إجمالي المصاريف (من الدرج): ${totals.expenses.toLocaleString('en-US')} ريال\\n` +
+        `7) (=) صافي الكاش المتوقع في الدرج: ${totals.expectedCash.toLocaleString('en-US')} ريال\\n` +
+        `8) (-) يخصم: ضيافة ضيوف الموظفين: ${totals.hospitality.toLocaleString('en-US')} ريال\\n` +
+        `9) (=) *صافي الإيراد النهائي: ${totals.finalRevenue.toLocaleString('en-US')} ريال*\\n` +
         `• الطلبات: ${Number(state.orders) || 0} طلب\\n` +
         `• الحضور: ${present} حاضر / ${absent} غائب\\n` +
         `• الشكاوى: ${state.complaints.length}\\n` +
