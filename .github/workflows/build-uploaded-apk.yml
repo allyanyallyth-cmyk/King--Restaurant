@@ -73,10 +73,10 @@ jobs:
                   raise SystemExit("Required runtime asset reference not found: " + old)
           # Do not block the first screen on a remote Google Fonts stylesheet.
           # Remove remote font preconnects/stylesheets too: a slow network must not delay first paint.
-          html = "\\n".join(
+          html = "\n".join(
               line for line in html.splitlines()
               if "fonts.googleapis.com" not in line and "fonts.gstatic.com" not in line
-          ) + "\\n"
+          ) + "\n"
           for asset in ['www/vendor/tailwind.min.css', 'www/vendor/lucide.min.js', 'www/vendor/html2pdf.bundle.min.js']:
               if not Path(asset).is_file() or Path(asset).stat().st_size < 1000:
                   raise SystemExit("Missing or invalid local runtime asset: " + asset)
