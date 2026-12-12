@@ -65,7 +65,7 @@ jobs:
               '<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>':
                   '<script src="./vendor/lucide.min.js"></script>',
               '<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>':
-                  '<script src="./vendor/html2canvas.min.js"></script>\\n<script src="./vendor/html2pdf.bundle.min.js"></script>',
+                  '<script src="./vendor/html2canvas.min.js"></script>\n<script src="./vendor/html2pdf.bundle.min.js"></script>',
           }
           for old, new in replacements.items():
               if old in html:
