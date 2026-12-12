@@ -8,6 +8,7 @@ on:
       - '.github/workflows/build-uploaded-apk.yml'
       - 'scripts/patch-accounting.py'
       - 'scripts/fix-pdf-capture.py'
+      - 'scripts/patch-invoice-photos.py'
       - 'accounting-build.trigger'
 
 permissions:
@@ -92,6 +93,9 @@ jobs:
 
       - name: Fix PDF capture target so the rendered report is not blank
         run: python3 scripts/fix-pdf-capture.py
+
+      - name: Include attached invoice photos in the invoice PDF report
+        run: python3 scripts/patch-invoice-photos.py
 
       - name: Add Android native text and PDF sharing
         run: |
