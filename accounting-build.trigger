@@ -1,1 +1,1 @@
-Trigger final accounting patch build with corrected Python script.
+Rebuild cumulative APK including invoice photo attachments in PDF reports.
