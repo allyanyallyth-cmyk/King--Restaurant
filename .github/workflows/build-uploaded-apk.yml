@@ -42,22 +42,43 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Bundle PDF generator locally for reliable offline use
+      - name: Bundle all runtime assets locally for offline-first startup
         run: |
-          npm install --no-save --no-package-lock html2pdf.js@0.10.1
+          npm install --no-save --no-package-lock html2pdf.js@0.10.1 tailwindcss@3.4.17 lucide@0.460.0
           mkdir -p www/vendor
           cp node_modules/html2pdf.js/dist/html2pdf.bundle.min.js www/vendor/html2pdf.bundle.min.js
+          cp node_modules/lucide/dist/umd/lucide.min.js www/vendor/lucide.min.js
+          cat > www/vendor/tailwind.input.css <<'CSS'
+          @tailwind base;
+          @tailwind components;
+          @tailwind utilities;
+          CSS
+          npx tailwindcss -i www/vendor/tailwind.input.css -o www/vendor/tailwind.min.css --content www/index.html --minify
           python3 - <<'PY'
           from pathlib import Path
           p = Path("www/index.html")
-          s = p.read_text(encoding="utf-8")
-          old = '<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>'
-          new = '<script src="./vendor/html2pdf.bundle.min.js"></script>'
-          if old in s:
-              s = s.replace(old, new, 1)
-          elif new not in s:
-              raise SystemExit("PDF library script tag not found")
-          p.write_text(s, encoding="utf-8")
+          html = p.read_text(encoding="utf-8")
+          replacements = {
+              '<script src="https://cdn.tailwindcss.com/3.4.17"></script>':
+                  '<link rel="stylesheet" href="./vendor/tailwind.min.css">',
+              '<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>':
+                  '<script src="./vendor/lucide.min.js"></script>',
+              '<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>':
+                  '<script src="./vendor/html2pdf.bundle.min.js"></script>',
+          }
+          for old, new in replacements.items():
+              if old in html:
+                  html = html.replace(old, new, 1)
+              elif new not in html:
+                  raise SystemExit("Required runtime asset reference not found: " + old)
+          # Do not block the first screen on a remote Google Fonts stylesheet.
+          html = html.replace('  <link rel="preconnect" href="https://fonts.googleapis.com" />\\n', '')
+          html = html.replace('  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\\n', '')
+          html = html.replace('  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />\\n', '')
+          for asset in ['www/vendor/tailwind.min.css', 'www/vendor/lucide.min.js', 'www/vendor/html2pdf.bundle.min.js']:
+              if not Path(asset).is_file() or Path(asset).stat().st_size < 1000:
+                  raise SystemExit("Missing or invalid local runtime asset: " + asset)
+          p.write_text(html, encoding="utf-8")
           PY
 
       - name: Generate Android project
