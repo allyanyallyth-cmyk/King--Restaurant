@@ -21,7 +21,36 @@ source = source.replace(old_position, new_position, 1)
 
 old_output = """        const blob = await window.html2pdf().set(opt).from(wrapper).outputPdf('blob');
         return blob;"""
-new_output = """        const blob = await window.html2pdf().set(opt).from(wrapper).outputPdf('blob');
+new_output = """        if (!html || html.replace(/<[^>]*>/g, '').trim().length < 20) {
+          throw new Error('لا توجد بيانات كافية داخل التقرير لإنشاء PDF');
+        }
+        if (wrapper.scrollWidth < 100 || wrapper.scrollHeight < 100) {
+          throw new Error('مساحة التقرير غير صالحة للتصوير؛ أعد فتح التقرير وحاول مجدداً');
+        }
+
+        // Render once, inspect the actual canvas, then build the PDF from that same canvas.
+        // A valid %PDF header alone does not prove that the report was painted.
+        const worker = window.html2pdf().set(opt).from(wrapper);
+        const canvas = await worker.toCanvas().get('canvas');
+        if (!canvas || canvas.width < 100 || canvas.height < 100) {
+          throw new Error('تعذر تصوير محتوى التقرير؛ مساحة الصورة الناتجة فارغة');
+        }
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) throw new Error('تعذر فحص صورة التقرير قبل حفظ PDF');
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        const stride = Math.max(4, Math.floor((canvas.width * canvas.height) / 12000) * 4);
+        let visiblePixels = 0;
+        for (let i = 0; i < pixels.length; i += stride) {
+          if (pixels[i] < 238 || pixels[i + 1] < 238 || pixels[i + 2] < 238) {
+            visiblePixels++;
+            if (visiblePixels >= 30) break;
+          }
+        }
+        if (visiblePixels < 30) {
+          throw new Error('تم إيقاف إنشاء PDF لأن صورة التقرير بيضاء أو لا تحتوي على بيانات ظاهرة');
+        }
+
+        const blob = await worker.toPdf().outputPdf('blob');
         if (!blob || blob.size < 3000) {
           throw new Error('PDF output is empty or too small to contain the report');
         }
