@@ -9,6 +9,7 @@ on:
       - 'scripts/patch-accounting.py'
       - 'scripts/fix-pdf-capture.py'
       - 'scripts/patch-invoice-photos.py'
+      - 'scripts/patch-eod-report-layout.py'
       - 'accounting-build.trigger'
 
 permissions:
@@ -90,6 +91,9 @@ jobs:
 
       - name: Apply verified accounting formulas and report layout
         run: python3 scripts/patch-accounting.py
+
+      - name: Group end-of-day financial report and format stock shortages
+        run: python3 scripts/patch-eod-report-layout.py
 
       - name: Fix PDF capture target so the rendered report is not blank
         run: python3 scripts/fix-pdf-capture.py
