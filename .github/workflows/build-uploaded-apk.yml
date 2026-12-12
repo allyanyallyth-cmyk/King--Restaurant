@@ -30,6 +30,9 @@ jobs:
           test -f capacitor.config.json
           test -f www/index.html
 
+      - name: Inspect original cashier return fields before patching
+        run: python3 scripts/inspect-returns-source.py
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
