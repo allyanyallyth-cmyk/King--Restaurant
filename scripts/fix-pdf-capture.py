@@ -95,7 +95,92 @@ new_output = """        if (!html || html.replace(/<[^>]*>/g, '').trim().length 
             orientation: 'portrait'
           }
         };
-        const blob = await window.html2pdf().set(pdfOpt).from(canvas).toPdf().outputPdf('blob');
+        // Crop to the report's real visible bounds. RTL templates can be aligned
+        // to the right edge of a fixed-width capture surface, leaving a huge blank
+        // left gutter that html2pdf incorrectly scales into the final PDF.
+        const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let minX = canvas.width, minY = canvas.height, maxX = -1, maxY = -1;
+        for (let y = 0; y < canvas.height; y++) {
+          for (let x = 0; x < canvas.width; x++) {
+            const p = (y * canvas.width + x) * 4;
+            if (rgba[p + 3] > 8 && (rgba[p] < 246 || rgba[p + 1] < 246 || rgba[p + 2] < 246)) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < minX || maxY < minY) throw new Error('تعذر تحديد حدود محتوى التقرير');
+        const pad = 24;
+        minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+        maxX = Math.min(canvas.width - 1, maxX + pad); maxY = Math.min(canvas.height - 1, maxY + pad);
+        const contentW = maxX - minX + 1, contentH = maxY - minY + 1;
+        const pageWidth = 1400;
+        const normalized = document.createElement('canvas');
+        normalized.width = pageWidth;
+        normalized.height = Math.max(1, Math.round(contentH * pageWidth / contentW));
+        normalized.getContext('2d').fillStyle = '#ffffff';
+        normalized.getContext('2d').fillRect(0, 0, normalized.width, normalized.height);
+        normalized.getContext('2d').drawImage(canvas, minX, minY, contentW, contentH, 0, 0, normalized.width, normalized.height);
+
+        // Assemble a standards-compliant multi-page A4 PDF from JPEG page slices.
+        // This bypasses html2pdf's second canvas conversion and keeps all RTL columns.
+        const pageH = Math.floor(pageWidth * 297 / 210);
+        const enc = new TextEncoder();
+        const ascii = value => enc.encode(value);
+        const objects = [];
+        const pageImages = [];
+        for (let y = 0; y < normalized.height; y += pageH) {
+          const h = Math.min(pageH, normalized.height - y);
+          const slice = document.createElement('canvas');
+          slice.width = pageWidth; slice.height = h;
+          slice.getContext('2d').drawImage(normalized, 0, y, pageWidth, h, 0, 0, pageWidth, h);
+          const encoded = slice.toDataURL('image/jpeg', 0.94).split(',')[1];
+          const binary = atob(encoded);
+          const jpg = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) jpg[i] = binary.charCodeAt(i);
+          pageImages.push({ jpg, width: pageWidth, height: h });
+        }
+        if (!pageImages.length) throw new Error('لم يتم إنشاء صفحات التقرير');
+        const pageRefs = pageImages.map((_, i) => (3 + i * 3) + ' 0 R').join(' ');
+        objects.push(ascii('<< /Type /Catalog /Pages 2 0 R >>'));
+        objects.push(ascii('<< /Type /Pages /Count ' + pageImages.length + ' /Kids [' + pageRefs + '] >>'));
+        pageImages.forEach((page, i) => {
+          const pageId = 3 + i * 3, imageId = pageId + 1, contentId = pageId + 2;
+          const mediaW = 595.28, mediaH = 841.89;
+          const drawH = mediaW * page.height / page.width;
+          objects.push(ascii('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ' + imageId + ' 0 R >> >> /Contents ' + contentId + ' 0 R >>'));
+          objects.push({ image: page.jpg, width: page.width, height: page.height });
+          objects.push({ stream: ascii('q ' + mediaW + ' 0 0 ' + drawH + ' 0 ' + (mediaH - drawH) + ' cm /Im0 Do Q') });
+        });
+        const chunks = [];
+        const offsets = [0];
+        let byteLength = 0;
+        const append = bytes => { chunks.push(bytes); byteLength += bytes.length; };
+        append(ascii('%PDF-1.4\\n%RTLREPORT\\n'));
+        objects.forEach((object, index) => {
+          offsets.push(byteLength);
+          append(ascii((index + 1) + ' 0 obj\\n'));
+          if (object.image) {
+            append(ascii('<< /Type /XObject /Subtype /Image /Width ' + object.width + ' /Height ' + object.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + object.image.length + ' >>\\nstream\\n'));
+            append(object.image);
+            append(ascii('\\nendstream'));
+          } else if (object.stream) {
+            append(ascii('<< /Length ' + object.stream.length + ' >>\\nstream\\n'));
+            append(object.stream);
+            append(ascii('\\nendstream'));
+          } else append(object);
+          append(ascii('\\nendobj\\n'));
+        });
+        const xrefOffset = byteLength;
+        append(ascii('xref\\n0 ' + (objects.length + 1) + '\\n0000000000 65535 f \\n'));
+        offsets.slice(1).forEach(offset => append(ascii(String(offset).padStart(10, '0') + ' 00000 n \\n')));
+        append(ascii('trailer\\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R >>\\nstartxref\\n' + xrefOffset + '\\n%%EOF'));
+        const blob = new Blob(chunks, { type: 'application/pdf' });
+        if (blob.size < 3000 || await blob.slice(0, 5).text() !== '%PDF-') {
+          throw new Error('تعذر التحقق من ملف PDF متعدد الصفحات');
+        }
         if (!blob || blob.size < 3000) {
           throw new Error('PDF output is empty or too small to contain the report');
         }
