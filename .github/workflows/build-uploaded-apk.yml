@@ -44,8 +44,9 @@ jobs:
 
       - name: Bundle all runtime assets locally for offline-first startup
         run: |
-          npm install --no-save --no-package-lock html2pdf.js@0.10.1 tailwindcss@3.4.17 lucide@0.460.0
+          npm install --no-save --no-package-lock html2canvas@1.4.1 html2pdf.js@0.10.1 tailwindcss@3.4.17 lucide@0.460.0
           mkdir -p www/vendor
+          cp node_modules/html2canvas/dist/html2canvas.min.js www/vendor/html2canvas.min.js
           cp node_modules/html2pdf.js/dist/html2pdf.bundle.min.js www/vendor/html2pdf.bundle.min.js
           cp node_modules/lucide/dist/umd/lucide.min.js www/vendor/lucide.min.js
           cat > www/vendor/tailwind.input.css <<'CSS'
@@ -64,7 +65,7 @@ jobs:
               '<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>':
                   '<script src="./vendor/lucide.min.js"></script>',
               '<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>':
-                  '<script src="./vendor/html2pdf.bundle.min.js"></script>',
+                  '<script src="./vendor/html2canvas.min.js"></script>\\n<script src="./vendor/html2pdf.bundle.min.js"></script>',
           }
           for old, new in replacements.items():
               if old in html:
@@ -77,7 +78,7 @@ jobs:
               line for line in html.splitlines()
               if "fonts.googleapis.com" not in line and "fonts.gstatic.com" not in line
           ) + "\n"
-          for asset in ['www/vendor/tailwind.min.css', 'www/vendor/lucide.min.js', 'www/vendor/html2pdf.bundle.min.js']:
+          for asset in ['www/vendor/tailwind.min.css', 'www/vendor/lucide.min.js', 'www/vendor/html2canvas.min.js', 'www/vendor/html2pdf.bundle.min.js']:
               if not Path(asset).is_file() or Path(asset).stat().st_size < 1000:
                   raise SystemExit("Missing or invalid local runtime asset: " + asset)
           p.write_text(html, encoding="utf-8")
@@ -320,6 +321,7 @@ jobs:
           const html = fs.readFileSync('www/index.html', 'utf8');
           const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m => m[1]).filter(x => x.trim());
           for (const script of scripts) new Function(script);
+          if (!html.includes('./vendor/html2canvas.min.js')) throw new Error('Bundled html2canvas library missing');
           if (!html.includes('./vendor/html2pdf.bundle.min.js')) throw new Error('Bundled PDF library missing');
           if (!html.includes('AndroidBridge.appendPdfShareChunk')) throw new Error('Chunked native PDF share hook missing');
           console.log('Inline JavaScript syntax and PDF hooks validated.');
