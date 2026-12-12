@@ -72,7 +72,7 @@ once("""      const list = state.specialInvoices || [];
       const guestTotal = guests.reduce((a, b) => a + (Number(b.amount) || 0), 0);
 
       document.getElementById('inv-return-total').textContent = retTotal.toLocaleString('en-US');
-      document.getElementById('inv-return-count').textContent = \`${returns.length} فاتورة\`;
+      document.getElementById('inv-return-count').textContent = `${returns.length} فاتورة`;
       document.getElementById('inv-guest-total').textContent = guestTotal.toLocaleString('en-US');""",
 """      const list = state.specialInvoices || [];
       const returns = list.filter(x => x.type === 'return'), voids = list.filter(x => x.type === 'void'), guests = list.filter(x => x.type === 'guest');
@@ -80,9 +80,9 @@ once("""      const list = state.specialInvoices || [];
       const voidTotal = voids.reduce((a, b) => a + (Number(b.amount) || 0), 0);
       const guestTotal = guests.reduce((a, b) => a + (Number(b.amount) || 0), 0);
       document.getElementById('inv-return-total').textContent = retTotal.toLocaleString('en-US');
-      document.getElementById('inv-return-count').textContent = \`${returns.length} فاتورة\`;
+      document.getElementById('inv-return-count').textContent = `${returns.length} فاتورة`;
       document.getElementById('inv-void-total').textContent = voidTotal.toLocaleString('en-US');
-      document.getElementById('inv-void-count').textContent = \`${voids.length} فاتورة\`;
+      document.getElementById('inv-void-count').textContent = `${voids.length} فاتورة`;
       document.getElementById('inv-guest-total').textContent = guestTotal.toLocaleString('en-US');""",'render invoice totals')
 once("        const isRet = inv.type === 'return';","        const isRet = inv.type === 'return';\n        const isVoid = inv.type === 'void';",'invoice void flag')
 once("${isRet ? 'bg-rose-100 text-rose-800' : 'bg-indigo-100 text-indigo-800'}","${isRet ? 'bg-rose-100 text-rose-800' : isVoid ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}",'invoice badge style')
