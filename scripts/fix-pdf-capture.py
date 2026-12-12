@@ -19,7 +19,7 @@ new_position = """      // Keep the report in a deterministic document layout fo
       wrapper.style.margin = '0';
       wrapper.style.padding = '0';
       wrapper.style.boxSizing = 'border-box';
-      wrapper.style.overflow = 'visible';""
+      wrapper.style.overflow = 'visible';"""
 
 if source.count(old_position) != 1:
     raise SystemExit(f"Expected one original PDF capture target, found {source.count(old_position)}")
