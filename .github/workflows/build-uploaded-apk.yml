@@ -8,6 +8,7 @@ on:
       - '.github/workflows/build-uploaded-apk.yml'
       - 'scripts/patch-accounting.py'
       - 'scripts/patch-void-invoices.py'
+      - 'scripts/patch-kitchen-module.py.gz.b64'
       - 'scripts/fix-pdf-capture.py'
       - 'scripts/patch-invoice-photos.py'
       - 'scripts/patch-eod-report-layout.py'
@@ -104,6 +105,11 @@ jobs:
 
       - name: Separate cash returns from erroneous pre-payment void invoices
         run: python3 scripts/patch-void-invoices.py
+
+      - name: Add kitchen meal tracking, role PIN modes and Firebase sync
+        run: |
+          base64 -d scripts/patch-kitchen-module.py.gz.b64 | gzip -dc > /tmp/patch-kitchen-module.py
+          python3 /tmp/patch-kitchen-module.py
 
       - name: Add Android native text and PDF sharing
         run: |
