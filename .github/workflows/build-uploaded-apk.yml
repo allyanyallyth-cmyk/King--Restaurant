@@ -72,9 +72,11 @@ jobs:
               elif new not in html:
                   raise SystemExit("Required runtime asset reference not found: " + old)
           # Do not block the first screen on a remote Google Fonts stylesheet.
-          html = html.replace('  <link rel="preconnect" href="https://fonts.googleapis.com" />\\n', '')
-          html = html.replace('  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\\n', '')
-          html = html.replace('  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />\\n', '')
+          # Remove remote font preconnects/stylesheets too: a slow network must not delay first paint.
+          html = "\\n".join(
+              line for line in html.splitlines()
+              if "fonts.googleapis.com" not in line and "fonts.gstatic.com" not in line
+          ) + "\\n"
           for asset in ['www/vendor/tailwind.min.css', 'www/vendor/lucide.min.js', 'www/vendor/html2pdf.bundle.min.js']:
               if not Path(asset).is_file() or Path(asset).stat().st_size < 1000:
                   raise SystemExit("Missing or invalid local runtime asset: " + asset)
