@@ -9,6 +9,7 @@ on:
       - 'scripts/patch-accounting.py'
       - 'scripts/patch-void-invoices.py'
       - 'scripts/patch-kitchen-module.py.gz.b64'
+      - 'scripts/finalize-kitchen-ui.py'
       - 'scripts/fix-pdf-capture.py'
       - 'scripts/patch-invoice-photos.py'
       - 'scripts/patch-eod-report-layout.py'
@@ -110,6 +111,9 @@ jobs:
         run: |
           base64 -d scripts/patch-kitchen-module.py.gz.b64 | gzip -dc > /tmp/patch-kitchen-module.py
           python3 /tmp/patch-kitchen-module.py
+
+      - name: Finalize kitchen UI styles and Firebase REST URL handling
+        run: python3 scripts/finalize-kitchen-ui.py
 
       - name: Add Android native text and PDF sharing
         run: |
