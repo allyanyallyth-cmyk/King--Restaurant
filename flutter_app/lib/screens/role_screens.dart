@@ -3,29 +3,88 @@ import 'package:flutter/material.dart';
 import '../models/app_user.dart';
 import '../services/auth_service.dart';
 import '../services/restaurant_service.dart';
+import 'attendance_screen.dart';
+import 'cash_drawer_screen.dart';
 
 class BasePage extends StatelessWidget {
  const BasePage({super.key,required this.user,required this.title,required this.child});
  final AppUser user; final String title; final Widget child;
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(title),actions:[IconButton(onPressed:()=>AuthService.instance.signOut(),icon:const Icon(Icons.logout))]),body:child);
+ @override Widget build(BuildContext context)=>Scaffold(
+  appBar:AppBar(title:Text(title),actions:[
+   IconButton(tooltip:'الحضور والانصراف',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AttendanceScreen(user:user))),icon:const Icon(Icons.event_available)),
+   if(user.role==AppRole.cashier)IconButton(tooltip:'درج الكاشير',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CashDrawerScreen(user:user))),icon:const Icon(Icons.point_of_sale)),
+   IconButton(onPressed:()=>AuthService.instance.signOut(),icon:const Icon(Icons.logout))
+  ]),body:child);
 }
+
 class CashierScreen extends StatefulWidget {const CashierScreen({super.key,required this.user});final AppUser user;@override State<CashierScreen> createState()=>_CashierState();}
 class _CashierState extends State<CashierScreen>{
- late final service=RestaurantService(widget.user.restaurantId); final cart=<String,Map<String,dynamic>>{}; final reason=TextEditingController(); bool busy=false;
+ late final service=RestaurantService(widget.user.restaurantId);
+ final cart=<String,Map<String,dynamic>>{}; bool busy=false;
+ double get total=>cart.values.fold<double>(0,(a,b)=>a+((b['price'] as num).toDouble()*(b['quantity'] as int)));
+ Future<void> cancel(String id)async{
+  final ctl=TextEditingController();
+  final reason=await showDialog<String>(context:context,builder:(c)=>AlertDialog(title:const Text('إلغاء الفاتورة'),content:TextField(controller:ctl,maxLines:3,decoration:const InputDecoration(labelText:'سبب الإلغاء',hintText:'اكتب سبباً واضحاً')),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('رجوع')),FilledButton(onPressed:()=>Navigator.pop(c,ctl.text),child:const Text('تأكيد الإلغاء'))]));
+  if(reason==null)return;
+  try{await service.cancelOrder(id,reason);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم حفظ الإلغاء كسجل غير قابل للحذف.')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
  @override Widget build(BuildContext context)=>BasePage(user:widget.user,title:'الكاشير',child:Column(children:[
- Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:service.menu(),builder:(c,s){if(!s.hasData)return const Center(child:CircularProgressIndicator());return GridView.count(crossAxisCount:2,children:s.data!.docs.map((d){final x=d.data();return Card(child:InkWell(onTap:(){setState((){final old=cart[d.id];cart[d.id]={'menuItemId':d.id,'name':x['name'],'price':x['price'],'quantity':((old?['quantity']??0) as int)+1,'recipe':x['recipe']??{}};});},child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(x['name']??''),Text('${x['price']??0}')] ))));}).toList());})),
- Text('عدد الأصناف: ${cart.values.fold<int>(0,(a,b)=>a+(b['quantity'] as int))}'),
- FilledButton(onPressed:cart.isEmpty||busy?null:()async{setState(()=>busy=true);try{await service.placeOrder(cart.values.toList());setState(cart.clear);}catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>busy=false);}},child:const Text('إتمام الطلب')),
- Expanded(child:StreamBuilder(stream:service.readyOrders(),builder:(c,s)=>ListView(children:(s.data?.docs??[]).map((d)=>ListTile(title:Text('طلب جاهز ${d.id}'),subtitle:Text('${d.data()['items']}'))).toList())))
+  Expanded(child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:service.menu(),builder:(c,s){
+   if(s.hasError)return Center(child:Text('خطأ القائمة: ${s.error}'));
+   if(!s.hasData)return const Center(child:CircularProgressIndicator());
+   return GridView.builder(padding:const EdgeInsets.all(8),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,childAspectRatio:1.35),itemCount:s.data!.docs.length,itemBuilder:(c,i){
+    final d=s.data!.docs[i],x=d.data();return Card(child:InkWell(onTap:(){setState((){final old=cart[d.id];cart[d.id]={'menuItemId':d.id,'name':x['name'],'price':x['price'],'quantity':((old?['quantity']??0) as int)+1,'recipe':x['recipe']??{}};});},child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(x['name']??'',textAlign:TextAlign.center),Text('${x['price']??0}'),const Icon(Icons.add_circle_outline)]))));
+   });
+  })),
+  if(cart.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Column(children:[
+   ...cart.entries.map((e)=>ListTile(dense:true,title:Text(e.value['name']),subtitle:Text('الكمية: ${e.value['quantity']}'),trailing:IconButton(onPressed:()=>setState(()=>cart.remove(e.key)),icon:const Icon(Icons.remove_circle_outline)))),
+   Text('الإجمالي: ${total.toStringAsFixed(2)}',style:Theme.of(context).textTheme.titleLarge),
+  ])),
+  Padding(padding:const EdgeInsets.all(12),child:FilledButton.icon(onPressed:cart.isEmpty||busy?null:()async{
+   setState(()=>busy=true);try{await service.placeOrder(cart.values.toList());if(mounted)setState(cart.clear);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>busy=false);}
+  },icon:const Icon(Icons.check),label:Text(busy?'جارٍ الحفظ...':'إتمام الطلب • ${total.toStringAsFixed(2)}'))),
+  const Divider(),
+  const Padding(padding:EdgeInsets.all(8),child:Align(alignment:Alignment.centerRight,child:Text('الطلبات الجاهزة'))),
+  SizedBox(height:150,child:StreamBuilder(stream:service.readyOrders(),builder:(c,s){
+   if(s.hasError)return Text('تعذر تحميل الطلبات: ${s.error}');
+   return ListView(children:(s.data?.docs??[]).map((d)=>ListTile(title:Text('طلب #${d.id.substring(0,6)}'),subtitle:Text((d.data()['items'] as List).map((e)=>'${e['name']} × ${e['quantity']}').join('، ')),trailing:TextButton(onPressed:()=>cancel(d.id),child:const Text('إلغاء فاتورة')))).toList());
+  }))
  ]));
 }
+
 class KitchenScreen extends StatelessWidget {const KitchenScreen({super.key,required this.user});final AppUser user;
- @override Widget build(BuildContext context){final svc=RestaurantService(user.restaurantId);return BasePage(user:user,title:'المطبخ',child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:svc.newOrders(),builder:(c,s){if(!s.hasData)return const Center(child:CircularProgressIndicator());return ListView(children:s.data!.docs.map((d){final x=d.data();return Card(child:ListTile(title:Text('طلب #${d.id}'),subtitle:Text((x['items'] as List).map((e)=>'${e['name']} × ${e['quantity']}').join('\n')),trailing:FilledButton(onPressed:()=>svc.markReady(d.id),child:const Text('تم التجهيز'))));}).toList());}));}
+ @override Widget build(BuildContext context){final svc=RestaurantService(user.restaurantId);return BasePage(user:user,title:'المطبخ',child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:svc.newOrders(),builder:(c,s){
+  if(s.hasError)return Center(child:Text('تعذر تحميل الطلبات: ${s.error}'));
+  if(!s.hasData)return const Center(child:CircularProgressIndicator());
+  if(s.data!.docs.isEmpty)return const Center(child:Text('لا توجد طلبات جديدة'));
+  return ListView(children:s.data!.docs.map((d){final x=d.data();final time=(x['createdAt'] as Timestamp?)?.toDate();return Card(child:ListTile(title:Text('طلب #${d.id.substring(0,6)}'),subtitle:Text('${(x['items'] as List).map((e)=>'${e['name']} × ${e['quantity']}').join('\n')}\n${time==null?'':TimeOfDay.fromDateTime(time).format(context)}'),isThreeLine:true,trailing:FilledButton(onPressed:()=>svc.markReady(d.id),child:const Text('تم التجهيز'))));}).toList());
+ }));}
 }
+
 class InventoryScreen extends StatelessWidget {const InventoryScreen({super.key,required this.user});final AppUser user;
- @override Widget build(BuildContext context){final svc=RestaurantService(user.restaurantId);return BasePage(user:user,title:'المخزون',child:StreamBuilder(stream:svc.inventory(),builder:(c,s){if(!s.hasData)return const Center(child:CircularProgressIndicator());return ListView(children:s.data!.docs.map((d){final x=d.data();final low=(x['quantity'] as num? ??0)<=(x['minQuantity'] as num? ??0);return ListTile(title:Text(x['itemName']??''),subtitle:Text('${x['quantity']} ${x['unit']??''}'),trailing:low?const Text('الصنف على وشك النفاد',style:TextStyle(color:Colors.red)):null);}).toList());}));}
+ @override Widget build(BuildContext context){final svc=RestaurantService(user.restaurantId);return BasePage(user:user,title:'المخزون',child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:svc.inventory(),builder:(c,s){
+  if(s.hasError)return Center(child:Text('خطأ المخزون: ${s.error}'));
+  if(!s.hasData)return const Center(child:CircularProgressIndicator());
+  return ListView(children:s.data!.docs.map((d){final x=d.data();final low=(x['quantity'] as num? ??0)<=(x['minQuantity'] as num? ??0);return ListTile(title:Text(x['itemName']??''),subtitle:Text('${x['quantity']} ${x['unit']??''} • الحد الأدنى ${x['minQuantity']??0}'),trailing:Row(mainAxisSize:MainAxisSize.min,children:[if(low)const Icon(Icons.warning,color:Colors.red),IconButton(tooltip:'استلام بضاعة',icon:const Icon(Icons.add_box),onPressed:()=>_receive(context,svc,d.id))]));}).toList());
+ }));}
+ Future<void> _receive(BuildContext context,RestaurantService svc,String id)async{
+  final ctl=TextEditingController();
+  final value=await showDialog<int>(context:context,builder:(c)=>AlertDialog(title:const Text('إضافة بضاعة'),content:TextField(controller:ctl,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'الكمية المستلمة')),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,int.tryParse(ctl.text)),child:const Text('حفظ'))]));
+  if(value==null)return;try{await svc.receiveStock(id,value);}catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
 }
+
 class SupervisorDashboard extends StatelessWidget {const SupervisorDashboard({super.key,required this.user});final AppUser user;
- @override Widget build(BuildContext context){final db=FirebaseFirestore.instance;final rid=user.restaurantId;Widget count(String collection,String title)=>StreamBuilder(stream:db.collection(collection).where('restaurantId',isEqualTo:rid).snapshots(),builder:(c,s)=>Card(child:ListTile(title:Text(title),trailing:Text('${s.data?.docs.length??0}'))));
- return BasePage(user:user,title:'لوحة المشرف',child:ListView(children:[count('orders','الطلبات'),count('cancelled_orders','الفواتير الملغاة'),count('cash_drawer','حركات الدرج'),StreamBuilder(stream:db.collection('inventory').where('restaurantId',isEqualTo:rid).snapshots(),builder:(c,s){final low=(s.data?.docs??[]).where((d)=>(d.data()['quantity'] as num? ??0)<=(d.data()['minQuantity'] as num? ??0)).length;return Card(child:ListTile(title:const Text('أصناف منخفضة المخزون'),trailing:Text('$low')));}),count('attendance','سجلات الحضور') ]));}
+ @override Widget build(BuildContext context){final db=FirebaseFirestore.instance;final rid=user.restaurantId;
+  Stream<QuerySnapshot<Map<String,dynamic>>> q(String c)=>db.collection(c).where('restaurantId',isEqualTo:rid).snapshots();
+  Widget metric(String c,String label)=>StreamBuilder(stream:q(c),builder:(context,s)=>Card(child:ListTile(title:Text(label),trailing:Text('${s.data?.docs.length??0}',style:Theme.of(context).textTheme.titleLarge))));
+  return BasePage(user:user,title:'لوحة المشرف',child:ListView(padding:const EdgeInsets.all(12),children:[
+   StreamBuilder(stream:q('orders'),builder:(c,s){final docs=s.data?.docs??[];final today=DateTime.now();final sales=docs.where((d){final t=(d.data()['createdAt'] as Timestamp?)?.toDate();return t!=null&&t.year==today.year&&t.month==today.month&&t.day==today.day&&d.data()['status']!='cancelled';}).fold<double>(0,(v,d)=>v+((d.data()['total'] as num?)?.toDouble()??0));final count=docs.where((d){final t=(d.data()['createdAt'] as Timestamp?)?.toDate();return t!=null&&t.year==today.year&&t.month==today.month&&t.day==today.day;}).length;return Card(child:ListTile(title:const Text('مبيعات اليوم'),subtitle:Text('عدد الطلبات اليوم: $count'),trailing:Text(sales.toStringAsFixed(2),style:Theme.of(context).textTheme.titleLarge)));}),
+   metric('cancelled_orders','الفواتير الملغاة'),
+   StreamBuilder(stream:q('cash_drawer'),builder:(c,s){final shortage=(s.data?.docs??[]).where((d)=>d.data()['type']=='shift_close').fold<double>(0,(v,d)=>v+((d.data()['shortage'] as num?)?.toDouble()??0));return Card(child:ListTile(title:const Text('صافي العجز/الزيادة المسجلة'),trailing:Text(shortage.toStringAsFixed(2))));}),
+   StreamBuilder(stream:q('inventory'),builder:(c,s){final low=(s.data?.docs??[]).where((d){final x=d.data();return (x['quantity'] as num? ??0)<=(x['minQuantity'] as num? ??0);}).toList();return Card(child:ExpansionTile(title:Text('أصناف على وشك النفاد: ${low.length}',style:const TextStyle(color:Colors.red)),children:low.map((d)=>ListTile(title:Text(d.data()['itemName']??''),subtitle:Text('${d.data()['quantity']} ${d.data()['unit']??''}'))).toList()));}),
+   metric('attendance','سجلات الحضور'),
+   StreamBuilder(stream:q('attendance'),builder:(c,s){final today=DateTime.now();final late=(s.data?.docs??[]).where((d){final x=d.data();final t=(x['checkIn'] as Timestamp?)?.toDate();return t!=null&&t.year==today.year&&t.month==today.month&&t.day==today.day&&(x['delayMinutes'] as num? ??0)>0;}).toList();return Card(child:ExpansionTile(title:Text('المتأخرون اليوم: ${late.length}'),children:late.map((d)=>ListTile(title:Text(d.data()['employeeName']??d.data()['userId']??''),trailing:Text('${d.data()['delayMinutes']} دقيقة'))).toList()));}),
+  ]));
+ }
 }
