@@ -1,47 +1,64 @@
-# King Restaurant — Flutter client
+# King Restaurant Flutter App
 
-This is an additive Flutter application under `flutter_app/`. The existing Capacitor application, its workflows, and its source files remain separate and unchanged.
+An additive Flutter client under `flutter_app/`. The existing Capacitor application and its workflows are kept separate.
 
-## Current functionality
+## Features currently implemented
 
-- Firebase Authentication email/password sign-in and role routing from `users/{uid}`.
-- Roles: `cashier`, `kitchen`, `inventory`, `supervisor`, `manager`.
-- Cashier: menu stream, cart, order creation, recipe-based inventory deduction in a Firestore transaction, recent orders, reason-required cancellation.
-- Kitchen: real-time `kitchen_orders` stream and ready action. Kitchen tickets contain item names and quantities only; no price, total, or payment fields.
-- Inventory: live stock view, low-stock warnings, and receipt entry for inventory role.
-- Attendance: check-in/check-out, duplicate open-check prevention, and delay calculation against 09:00 local device time.
-- Cash drawer: immutable shift-open and shift-close audit documents, expected cash = opening amount + recorded sales during the shift, shortage = expected - actual.
-- Supervisor/manager: live sales, order, cancellation, cash-drawer, low-stock and attendance/late-worker summaries.
+- Firebase Auth email/password login and Firestore role routing.
+- Cashier: menu, cart, cash/card tender choice, order creation, live order status and cancellation with reason.
+- Order creation atomically creates a financial order, a separate non-financial kitchen ticket, recipe-based inventory deductions, and a tender ledger entry.
+- Kitchen: real-time ticket stream containing item names and quantities only; mark ready without reading price-bearing orders or menu.
+- Inventory role: live stock, low-stock warning, stock receipt and movement log.
+- Attendance: own check-in/out, duplicate open-check prevention, delay minutes after 09:00 local device time.
+- Cash drawer: shift opening and immutable close audit; expected cash includes cash sales and cash reversals, not card payments.
+- Supervisor/manager: live orders, cancellations, low-stock, cash drawer and attendance summaries.
+- Firestore Security Rules in `firestore.rules`.
 
-## Firebase setup
+## Firebase setup before running on devices
 
-1. Enable Email/Password in Firebase Authentication.
-2. Create Firestore and register Android and iOS apps in the same Firebase project.
-3. Put `google-services.json` in `android/app/` and `GoogleService-Info.plist` in the iOS Runner target after generating native folders.
-4. Generate platform folders if missing: `flutter create . --platforms=android,ios --project-name=king_restaurant_app`.
-5. Run `flutter pub get`, then `flutter run`.
-6. Publish `firestore.rules` in Firebase Console.
+1. Create/select a Firebase project.
+2. Enable **Authentication → Sign-in method → Email/Password**.
+3. Create a Firestore database.
+4. Register Android and iOS apps with the package/bundle IDs in the generated platform projects.
+5. Install native Firebase configuration:
+   - Android: place Firebase's `google-services.json` in `flutter_app/android/app/` and configure the Google Services Gradle plugin as directed by FlutterFire.
+   - iOS: add `GoogleService-Info.plist` to the Runner target in Xcode.
+6. Recommended: install FlutterFire CLI and run `flutterfire configure` from `flutter_app/`. If using generated options, initialize Firebase with `DefaultFirebaseOptions.currentPlatform` from `firebase_options.dart`.
+7. Publish `firestore.rules` from this folder in Firebase Console.
+8. Provision `users/{uid}` documents through a trusted administrator: `uid,name,phone,role,restaurantId`. Valid roles: `cashier,kitchen,inventory,supervisor,manager`. The client cannot create users or grant roles.
+9. Create menu documents: `restaurantId,name,price,image,active,recipe`. Recipe maps inventory document IDs to quantities per menu item, e.g. `{"meat-stock":1,"bread-stock":1,"cheese-stock":1}`.
+10. Create inventory documents: `restaurantId,itemName,quantity,minQuantity,unit`.
 
-The GitHub Actions workflow `.github/workflows/build-flutter-apk.yml` builds a debug APK and runs `flutter analyze` on pushes to this feature branch. The build does not include Firebase project credentials; install the Firebase configuration files before running the app on a device. iOS archive/signing requires macOS and Apple signing credentials.
+Run locally:
+```bash
+cd flutter_app
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
 
-## Firestore data shape
+## GitHub Actions
 
-- `users/{uid}`: `uid,name,phone,role,restaurantId`. Provision roles through a trusted administrator process; never expose role selection in the client.
-- `menu/{id}`: `restaurantId,name,price,image,active,recipe`. Recipe is a map of inventory document IDs to required quantities, e.g. `{ "meatId": 1, "breadId": 1, "cheeseId": 1 }`.
-- `inventory/{id}`: `restaurantId,itemName,quantity,minQuantity,unit`.
-- `orders/{id}`: financial order record.
-- `kitchen_orders/{id}`: separate non-financial kitchen ticket.
-- `cancelled_orders/{id}`: immutable cancellation reason/audit record.
-- `cash_drawer/{id}`: immutable sale ledger, shift opening, and shift closing records.
-- `attendance/{id}`: employee check-in/check-out and delay record.
-- `inventory_movements/{id}`: immutable stock receipt audit entries.
+`.github/workflows/build-flutter-apk.yml` generates platform folders in the runner, runs `flutter analyze`, and builds/uploads a debug APK. Firebase credentials are not embedded in the repository or generated by CI. A successful APK build without Firebase configuration is not ready for real-device login.
 
-## Important operational/security limits
+## Collections
 
-- Firestore Security Rules are included, but a client-only app cannot provide the same trust boundary as server-side transaction validation. In particular, a modified client could attempt to falsify order totals or manipulate recipe inputs. A trusted Cloud Function/server is the normal production enforcement point; this project intentionally avoids adding one per the current requirement.
-- The 09:00 lateness threshold uses the device's local clock. For payroll-grade attendance, use trusted server time and a restaurant shift calendar.
-- The dashboard reports workers who checked in late and attendance records. It does not label someone definitively absent unless expected work schedules/rest days are configured.
-- Low-stock condition is quantity less than or equal to minQuantity.
-- Firestore may request composite indexes for compound queries; create the indexes indicated by Firebase's error link.
-- The cashier sales ledger currently treats every completed order total as a cash sale. Card/network tenders and split payments need explicit payment-method fields before the drawer can calculate cash-only expectations correctly.
-- No production APK/IPA or on-device test should be considered complete until Firebase configuration is installed and the app is tested on real Android and iOS devices.
+- `users`: user profile and role.
+- `menu`: price-bearing menu records; kitchen role is denied access.
+- `orders`: financial order records.
+- `kitchen_orders`: separate ticket containing order ID, cashier ID, item names, quantities, status and timestamps only.
+- `inventory`, `inventory_movements`: stock and immutable receiving audit.
+- `cancelled_orders`: immutable cancellation reason/audit.
+- `cash_drawer`: cash/card ledger, shift opening and immutable shift closing.
+- `attendance`: check-in/out and calculated delay.
+
+## Production limitations
+
+- A client-only Flutter + Firestore architecture cannot authoritatively validate prices, recipes, or stock deductions against a modified client. Transactions prevent ordinary race conditions but do not create a trusted server boundary. Production enforcement requires a trusted server/Cloud Function; that is outside the current Firebase Auth + Firestore-only constraint.
+- Lateness uses the phone's local clock. Payroll-grade attendance requires trusted time and configured shifts.
+- Absence totals cannot be calculated reliably until work schedules, rest days and approved leave are configured.
+- Cash/card are separated. Expected cash = opening cash + cash sales + cash reversals; card payments do not enter the physical drawer.
+- Cancellation creates a negative reversal ledger record but does not automatically restock ingredients; food may already have been prepared. Define a spoilage/return workflow before automatic restocking.
+- Compound queries may require composite indexes. Follow Firebase's index-creation link when prompted.
+- iOS archive/signing and device testing require macOS, Apple signing credentials and Firebase iOS configuration.
