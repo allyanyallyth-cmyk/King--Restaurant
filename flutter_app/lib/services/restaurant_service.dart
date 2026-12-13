@@ -9,13 +9,14 @@ class RestaurantService {
   CollectionReference<Map<String,dynamic>> col(String name) => db.collection(name);
 
   Stream<QuerySnapshot<Map<String,dynamic>>> menu() => col('menu').where('restaurantId', isEqualTo: restaurantId).where('active', isEqualTo: true).snapshots();
-  Stream<QuerySnapshot<Map<String,dynamic>>> newOrders() => col('orders').where('restaurantId', isEqualTo: restaurantId).where('status', isEqualTo: 'new').orderBy('createdAt').snapshots();
+  Stream<QuerySnapshot<Map<String,dynamic>>> newOrders() => col('kitchen_orders').where('restaurantId', isEqualTo: restaurantId).where('status', isEqualTo: 'new').orderBy('createdAt').snapshots();
   Stream<QuerySnapshot<Map<String,dynamic>>> readyOrders() => col('orders').where('restaurantId', isEqualTo: restaurantId).where('status', isEqualTo: 'ready').orderBy('createdAt', descending: true).snapshots();
   Stream<QuerySnapshot<Map<String,dynamic>>> inventory() => col('inventory').where('restaurantId', isEqualTo: restaurantId).snapshots();
 
   Future<void> placeOrder(List<Map<String,dynamic>> cart) async {
     if (cart.isEmpty) throw StateError('الطلب فارغ.');
     final orderRef = col('orders').doc();
+    final kitchenRef = col('kitchen_orders').doc(orderRef.id);
     final cashRef = col('cash_drawer').doc();
     await db.runTransaction((tx) async {
       double total = 0;
@@ -32,7 +33,7 @@ class RestaurantService {
       }
       final refs = required.keys.map((id) => col('inventory').doc(id)).toList();
       final docs = <String,DocumentSnapshot<Map<String,dynamic>>>{};
-      for (var i=0;i<refs.length;i++) { docs[refs[i].id] = await tx.get(refs[i]); }
+      for (final ref in refs) { docs[ref.id] = await tx.get(ref); }
       for (final entry in required.entries) {
         final snap = docs[entry.key]!;
         if (!snap.exists) throw StateError('مكوّن مخزون غير موجود: ${entry.key}');
@@ -41,12 +42,16 @@ class RestaurantService {
         if (current < entry.value) throw StateError('المخزون غير كافٍ للصنف: ${data['itemName'] ?? entry.key}');
         tx.update(snap.reference, {'quantity': current-entry.value, 'updatedAt': FieldValue.serverTimestamp()});
       }
-      tx.set(orderRef, {'orderId':orderRef.id,'restaurantId':restaurantId,'items':items,'total':total,'status':'new','cashierId':uid,'createdAt':FieldValue.serverTimestamp()});
-      tx.set(cashRef, {'restaurantId':restaurantId,'type':'sale','orderId':orderRef.id,'amount':total,'cashierId':uid,'createdAt':FieldValue.serverTimestamp()});
+      final created = FieldValue.serverTimestamp();
+      tx.set(orderRef, {'orderId':orderRef.id,'restaurantId':restaurantId,'items':items,'total':total,'status':'new','cashierId':uid,'createdAt':created});
+      // Kitchen ticket deliberately excludes all monetary fields.
+      tx.set(kitchenRef, {'orderId':orderRef.id,'restaurantId':restaurantId,'items':items.map((e)=>{'name':e['name'],'quantity':e['quantity']}).toList(),'status':'new','createdAt':created});
+      tx.set(cashRef, {'restaurantId':restaurantId,'type':'sale','orderId':orderRef.id,'amount':total,'cashierId':uid,'createdAt':created});
     });
   }
 
   Future<void> cancelOrder(String orderId, String reason) async {
+    if (reason.trim().isEmpty) throw StateError('يرجى إدخال سبب الإلغاء.');
     final orderRef = col('orders').doc(orderId);
     final cancelRef = col('cancelled_orders').doc(orderId);
     await db.runTransaction((tx) async {
@@ -56,10 +61,16 @@ class RestaurantService {
       if (data['status'] == 'cancelled') throw StateError('الفاتورة ملغاة مسبقاً.');
       tx.update(orderRef, {'status':'cancelled','cancelledAt':FieldValue.serverTimestamp()});
       tx.create(cancelRef, {'orderId':orderId,'restaurantId':restaurantId,'cancelledBy':uid,'cancelledAt':FieldValue.serverTimestamp(),'reason':reason.trim(),'total':data['total']});
+      tx.update(col('kitchen_orders').doc(orderId), {'status':'cancelled'});
     });
   }
 
-  Future<void> markReady(String orderId) => col('orders').doc(orderId).update({'status':'ready','readyAt':FieldValue.serverTimestamp()});
+  Future<void> markReady(String orderId) async {
+    await db.runTransaction((tx) async {
+      tx.update(col('kitchen_orders').doc(orderId), {'status':'ready','readyAt':FieldValue.serverTimestamp()});
+      tx.update(col('orders').doc(orderId), {'status':'ready','readyAt':FieldValue.serverTimestamp()});
+    });
+  }
 
   Future<void> receiveStock(String itemId, int quantity) async {
     if (quantity <= 0) throw ArgumentError('الكمية يجب أن تكون أكبر من صفر.');
