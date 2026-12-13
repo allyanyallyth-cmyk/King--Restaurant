@@ -54,7 +54,9 @@ service cloud.firestore {
   }
   match /inventory_movements/{id} {
    allow read: if staff() && sameRestaurant(resource.data);
-   allow create: if role('inventory') && sameRestaurant(request.resource.data);
+   allow create: if sameRestaurant(request.resource.data) && (
+     (role('inventory') && request.resource.data.type == 'receipt' && request.resource.data.createdBy == request.auth.uid)
+     || (role('cashier') && request.resource.data.type == 'sale_consumption' && request.resource.data.createdBy == request.auth.uid && request.resource.data.quantity is number && request.resource.data.quantity <= 0));
    allow update, delete: if false;
   }
   match /cash_drawer/{id} {
