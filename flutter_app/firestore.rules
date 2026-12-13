@@ -6,25 +6,35 @@ service cloud.firestore {
   function role(r){ return signedIn() && profile().role == r; }
   function sameRestaurant(data){ return signedIn() && data.restaurantId == profile().restaurantId; }
   function staff(){ return role('supervisor') || role('manager'); }
+
   match /users/{uid} {
    allow read: if signedIn() && (request.auth.uid == uid || (staff() && resource.data.restaurantId == profile().restaurantId));
    allow create: if false;
-   allow update, delete: if staff() && resource.data.restaurantId == profile().restaurantId;
+   // Staff can edit contact/display fields only; role and restaurant scope are immutable here.
+   allow update: if staff() && resource.data.restaurantId == profile().restaurantId
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone']);
+   allow delete: if false;
   }
   match /menu/{id} {
    allow read: if signedIn() && sameRestaurant(resource.data);
-   allow create, update, delete: if staff() && sameRestaurant(request.resource.data);
+   allow create: if staff() && sameRestaurant(request.resource.data);
+   allow update: if staff() && sameRestaurant(resource.data) && sameRestaurant(request.resource.data);
+   allow delete: if staff() && sameRestaurant(resource.data);
   }
   match /orders/{id} {
    allow read: if signedIn() && sameRestaurant(resource.data) && profile().role != 'kitchen';
    allow create: if role('cashier') && sameRestaurant(request.resource.data) && request.resource.data.cashierId == request.auth.uid && request.resource.data.status == 'new';
-   allow update: if signedIn() && sameRestaurant(resource.data) && ((role('kitchen') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','readyAt']) && request.resource.data.status == 'ready') || (role('cashier') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','cancelledAt']) && request.resource.data.status == 'cancelled'));
+   allow update: if signedIn() && sameRestaurant(resource.data) && (
+     (role('kitchen') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','readyAt']) && request.resource.data.status == 'ready')
+     || (role('cashier') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','cancelledAt']) && request.resource.data.status == 'cancelled'));
    allow delete: if false;
   }
   match /kitchen_orders/{id} {
    allow read: if role('kitchen') && sameRestaurant(resource.data);
    allow create: if role('cashier') && sameRestaurant(request.resource.data);
-   allow update: if role('kitchen') && sameRestaurant(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','readyAt']) && request.resource.data.status in ['ready','cancelled'];
+   allow update: if sameRestaurant(resource.data) && (
+     (role('kitchen') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','readyAt']) && request.resource.data.status == 'ready')
+     || (role('cashier') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'cancelled'));
    allow delete: if false;
   }
   match /cancelled_orders/{id} {
@@ -35,8 +45,12 @@ service cloud.firestore {
   match /inventory/{id} {
    allow read: if signedIn() && sameRestaurant(resource.data);
    allow create: if role('inventory') && sameRestaurant(request.resource.data);
-   allow update: if sameRestaurant(resource.data) && (role('inventory') || role('cashier'));
-   allow delete: if staff() && sameRestaurant(resource.data);
+   allow update: if sameRestaurant(resource.data) && (
+     (role('inventory') && sameRestaurant(request.resource.data))
+     || (role('cashier') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity','updatedAt'])
+       && request.resource.data.quantity is number && request.resource.data.quantity >= 0
+       && request.resource.data.quantity <= resource.data.quantity));
+   allow delete: if role('manager') && sameRestaurant(resource.data);
   }
   match /inventory_movements/{id} {
    allow read: if staff() && sameRestaurant(resource.data);
@@ -44,14 +58,16 @@ service cloud.firestore {
    allow update, delete: if false;
   }
   match /cash_drawer/{id} {
-   allow read: if staff() && sameRestaurant(resource.data) || (role('cashier') && resource.data.cashierId == request.auth.uid);
+   allow read: if (staff() && sameRestaurant(resource.data)) || (role('cashier') && sameRestaurant(resource.data) && resource.data.cashierId == request.auth.uid);
    allow create: if role('cashier') && sameRestaurant(request.resource.data) && request.resource.data.cashierId == request.auth.uid;
    allow update, delete: if false;
   }
   match /attendance/{id} {
-   allow read: if (staff() && sameRestaurant(resource.data)) || (signedIn() && resource.data.userId == request.auth.uid);
+   allow read: if (staff() && sameRestaurant(resource.data)) || (signedIn() && resource.data.userId == request.auth.uid && sameRestaurant(resource.data));
    allow create: if signedIn() && sameRestaurant(request.resource.data) && request.resource.data.userId == request.auth.uid;
-   allow update: if signedIn() && resource.data.userId == request.auth.uid && sameRestaurant(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkOut','updatedAt']);
+   allow update: if signedIn() && resource.data.userId == request.auth.uid && sameRestaurant(resource.data)
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkOut','updatedAt'])
+     && resource.data.checkOut == null && request.resource.data.checkOut is timestamp;
    allow delete: if false;
   }
  }
