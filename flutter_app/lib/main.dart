@@ -6,8 +6,12 @@ import 'widgets/role_router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  runApp(const RestaurantApp());
+  try {
+    await Firebase.initializeApp();
+    runApp(const RestaurantApp());
+  } catch (error) {
+    runApp(FirebaseSetupError(error: error));
+  }
 }
 
 class RestaurantApp extends StatelessWidget {
@@ -16,7 +20,11 @@ class RestaurantApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'مشرف المطعم',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xffb8860b), brightness: Brightness.dark), useMaterial3: true, scaffoldBackgroundColor: const Color(0xff111315)),
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xffb8860b), brightness: Brightness.dark),
+      useMaterial3: true,
+      scaffoldBackgroundColor: const Color(0xff111315),
+    ),
     home: StreamBuilder(
       stream: AuthService.instance.authState,
       builder: (context, snapshot) {
@@ -27,8 +35,33 @@ class RestaurantApp extends StatelessWidget {
     ),
   );
 }
+
 class _Loading extends StatelessWidget {
   const _Loading();
   @override
   Widget build(BuildContext context) => const Scaffold(body: Center(child: CircularProgressIndicator()));
+}
+
+class FirebaseSetupError extends StatelessWidget {
+  const FirebaseSetupError({super.key, required this.error});
+  final Object error;
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    home: Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.cloud_off, size: 56, color: Colors.orange),
+            const SizedBox(height: 16),
+            const Text('لم يتم إعداد اتصال Firebase لهذا التطبيق', style: TextStyle(fontSize: 20), textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            const Text('أضف ملفات إعداد Android وiOS من مشروع Firebase ثم أعد تشغيل التطبيق.', textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            SelectableText(error.toString(), textAlign: TextAlign.center),
+          ]),
+        ),
+      ),
+    ),
+  );
 }
