@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../models/app_user.dart';
 import '../services/auth_service.dart';
-import '../services/restaurant_service.dart';
 
 class CashDrawerScreen extends StatefulWidget {
   const CashDrawerScreen({super.key,required this.user});
@@ -49,7 +48,7 @@ class _CashDrawerScreenState extends State<CashDrawerScreen>{
         final shift=await tx.get(col.doc(shiftId));
         final existing=await tx.get(ref);
         if(!shift.exists||existing.exists)throw StateError('الشيفت مغلق مسبقاً أو غير موجود.');
-        tx.create(ref,{'restaurantId':widget.user.restaurantId,'type':'shift_close','shiftId':shiftId,'cashierId':widget.user.uid,'openAmount':startAmount,'salesTotal':total,'expectedAmount':exp,'closeAmount':actual,'shortage':exp-actual,'createdAt':FieldValue.serverTimestamp()});
+        tx.set(ref,{'restaurantId':widget.user.restaurantId,'type':'shift_close','shiftId':shiftId,'cashierId':widget.user.uid,'openAmount':startAmount,'salesTotal':total,'expectedAmount':exp,'closeAmount':actual,'shortage':exp-actual,'createdAt':FieldValue.serverTimestamp()});
       });
       shiftId=null;open.clear();close.clear();msg('تم إغلاق الشيفت وحفظ العجز/الزيادة.');
     }catch(e){msg(e.toString());}
