@@ -30,7 +30,7 @@ if "com.google.gms.google-services" not in settings_text:
     marker = "plugins {"
     if marker not in settings_text:
         raise SystemExit("Could not locate plugins block in settings.gradle.kts")
-    settings_text = settings_text.replace(marker, marker + "\\n" + plugin_decl, 1)
+    settings_text = settings_text.replace(marker, marker + "\n" + plugin_decl, 1)
     settings.write_text(settings_text, encoding="utf-8")
 
 app_text = app_gradle.read_text(encoding="utf-8")
@@ -39,7 +39,7 @@ if "com.google.gms.google-services" not in app_text:
     marker = "plugins {"
     if marker not in app_text:
         raise SystemExit("Could not locate plugins block in app/build.gradle.kts")
-    app_text = app_text.replace(marker, marker + "\\n" + app_apply, 1)
+    app_text = app_text.replace(marker, marker + "\n" + app_apply, 1)
     app_gradle.write_text(app_text, encoding="utf-8")
 
 print(f"Configured Firebase Android app: {expected}")
