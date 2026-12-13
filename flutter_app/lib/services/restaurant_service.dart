@@ -47,7 +47,7 @@ class RestaurantService {
       final created = FieldValue.serverTimestamp();
       tx.set(orderRef, {'orderId':orderRef.id,'restaurantId':restaurantId,'items':items,'total':total,'status':'new','cashierId':uid,'paymentMethod':paymentMethod,'createdAt':created});
       // Kitchen ticket deliberately excludes all monetary fields.
-      tx.set(kitchenRef, {'orderId':orderRef.id,'restaurantId':restaurantId,'items':items.map((e)=>{'name':e['name'],'quantity':e['quantity']}).toList(),'status':'new','createdAt':created});
+      tx.set(kitchenRef, {'orderId':orderRef.id,'restaurantId':restaurantId,'cashierId':uid,'items':items.map((e)=>{'name':e['name'],'quantity':e['quantity']}).toList(),'status':'new','createdAt':created});
       tx.set(cashRef, {'restaurantId':restaurantId,'type':paymentMethod == 'cash' ? 'cash_sale' : 'card_sale','orderId':orderRef.id,'amount':total,'cashierId':uid,'paymentMethod':paymentMethod,'createdAt':created});
     });
   }
