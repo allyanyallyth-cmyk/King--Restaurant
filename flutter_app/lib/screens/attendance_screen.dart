@@ -20,13 +20,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     try {
       final now=DateTime.now();
       if (checkIn) {
-        final active=await records.where('restaurantId',isEqualTo:widget.user.restaurantId).where('userId',isEqualTo:widget.user.uid).where('checkOut',isNull).limit(1).get();
+        final active=await records.where('restaurantId',isEqualTo:widget.user.restaurantId).where('userId',isEqualTo:widget.user.uid).where('checkOut',isNull: true).limit(1).get();
         if(active.docs.isNotEmpty) throw StateError('لديك تسجيل دخول مفتوح بالفعل.');
         final cutoff=DateTime(now.year,now.month,now.day,9);
         final delay=now.isAfter(cutoff)?now.difference(cutoff).inMinutes:0;
         await records.add({'restaurantId':widget.user.restaurantId,'userId':widget.user.uid,'employeeName':widget.user.name,'checkIn':Timestamp.fromDate(now),'delayMinutes':delay,'checkOut':null,'createdAt':FieldValue.serverTimestamp()});
       } else {
-        final active=await records.where('restaurantId',isEqualTo:widget.user.restaurantId).where('userId',isEqualTo:widget.user.uid).where('checkOut',isNull).limit(1).get();
+        final active=await records.where('restaurantId',isEqualTo:widget.user.restaurantId).where('userId',isEqualTo:widget.user.uid).where('checkOut',isNull: true).limit(1).get();
         if(active.docs.isEmpty) throw StateError('لا يوجد تسجيل دخول مفتوح.');
         await active.docs.first.reference.update({'checkOut':Timestamp.fromDate(now),'updatedAt':FieldValue.serverTimestamp()});
       }
