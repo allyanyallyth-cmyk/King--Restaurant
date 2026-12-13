@@ -17,7 +17,7 @@ class _CashDrawerScreenState extends State<CashDrawerScreen>{
   CollectionReference<Map<String,dynamic>> get col=>FirebaseFirestore.instance.collection('cash_drawer');
   Future<void> refreshShift() async {
     final q=await col.where('restaurantId',isEqualTo:widget.user.restaurantId).where('cashierId',isEqualTo:widget.user.uid).where('type',isEqualTo:'shift_open').where('closed',isEqualTo:false).limit(1).get();
-    if(q.docs.isNotEmpty){shiftId=q.docs.first.id;open.text='${q.docs.first.data()['openAmount']??0}';}
+    if(q.docs.isNotEmpty){final candidate=q.docs.first;final closeDoc=await col.doc('${candidate.id}_close').get();if(!closeDoc.exists){shiftId=candidate.id;open.text='${candidate.data()['openAmount']??0}';}}
     if(mounted)setState((){});
   }
   Future<void> start() async {
@@ -44,12 +44,12 @@ class _CashDrawerScreenState extends State<CashDrawerScreen>{
       final total=sales.docs.fold<double>(0,(v,d)=>v+((d.data()['amount'] as num?)?.toDouble()??0));
       final startAmount=(shiftSnap.data()?['openAmount'] as num?)?.toDouble()??0;
       final exp=startAmount+total;
-      final ref=col.doc();
+      final ref=col.doc('${shiftId}_close');
       await FirebaseFirestore.instance.runTransaction((tx)async{
         final shift=await tx.get(col.doc(shiftId));
-        if(!shift.exists||shift.data()?['closed']==true)throw StateError('الشيفت مغلق مسبقاً.');
-        tx.set(ref,{'restaurantId':widget.user.restaurantId,'type':'shift_close','shiftId':shiftId,'cashierId':widget.user.uid,'openAmount':startAmount,'salesTotal':total,'expectedAmount':exp,'closeAmount':actual,'shortage':exp-actual,'createdAt':FieldValue.serverTimestamp()});
-        tx.update(col.doc(shiftId),{'closed':true,'closedAt':FieldValue.serverTimestamp(),'closeRecordId':ref.id});
+        final existing=await tx.get(ref);
+        if(!shift.exists||existing.exists)throw StateError('الشيفت مغلق مسبقاً أو غير موجود.');
+        tx.create(ref,{'restaurantId':widget.user.restaurantId,'type':'shift_close','shiftId':shiftId,'cashierId':widget.user.uid,'openAmount':startAmount,'salesTotal':total,'expectedAmount':exp,'closeAmount':actual,'shortage':exp-actual,'createdAt':FieldValue.serverTimestamp()});
       });
       shiftId=null;open.clear();close.clear();msg('تم إغلاق الشيفت وحفظ العجز/الزيادة.');
     }catch(e){msg(e.toString());}
