@@ -8,6 +8,7 @@ on:
       - '.github/workflows/build-uploaded-apk.yml'
       - 'scripts/patch-accounting.py'
       - 'scripts/patch-void-invoices.py'
+      - 'scripts/patch-hospitality-accounting.py'
       - 'scripts/patch-kitchen-module.py.gz.b64'
       - 'scripts/finalize-kitchen-ui.py'
       - 'scripts/fix-pdf-capture.py'
@@ -106,6 +107,9 @@ jobs:
 
       - name: Separate cash returns from erroneous pre-payment void invoices
         run: python3 scripts/patch-void-invoices.py
+
+      - name: Correct hospitality deductions in net sales and expected drawer cash
+        run: python3 scripts/patch-hospitality-accounting.py
 
       - name: Add kitchen meal tracking, role PIN modes and Firebase sync
         run: |
