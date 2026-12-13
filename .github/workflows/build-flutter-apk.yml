@@ -29,6 +29,8 @@ jobs:
           cache: true
       - name: Generate Android and iOS platform folders if absent
         run: flutter create . --platforms=android,ios --project-name=king_restaurant_app
+      - name: Remove generated placeholder test for Flutter's sample counter app
+        run: rm -f test/widget_test.dart
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze Dart source
