@@ -36,9 +36,13 @@ class _CashDrawerScreenState extends State<CashDrawerScreen>{
     if(actual==null||actual<0||shiftId==null){msg('أدخل المبلغ الفعلي');return;}
     setState(()=>busy=true);
     try{
-      final sales=await col.where('restaurantId',isEqualTo:widget.user.restaurantId).where('cashierId',isEqualTo:widget.user.uid).where('type',isEqualTo:'sale').get();
+      final shiftSnap=await col.doc(shiftId).get();
+      if(!shiftSnap.exists)throw StateError('الشيفت غير موجود.');
+      final startedAt=shiftSnap.data()?['createdAt'] as Timestamp?;
+      if(startedAt==null)throw StateError('وقت فتح الشيفت غير متوفر.');
+      final sales=await col.where('restaurantId',isEqualTo:widget.user.restaurantId).where('cashierId',isEqualTo:widget.user.uid).where('type',isEqualTo:'sale').where('createdAt',isGreaterThanOrEqualTo:startedAt).get();
       final total=sales.docs.fold<double>(0,(v,d)=>v+((d.data()['amount'] as num?)?.toDouble()??0));
-      final startAmount=double.tryParse(open.text)??0;
+      final startAmount=(shiftSnap.data()?['openAmount'] as num?)?.toDouble()??0;
       final exp=startAmount+total;
       final ref=col.doc();
       await FirebaseFirestore.instance.runTransaction((tx)async{
