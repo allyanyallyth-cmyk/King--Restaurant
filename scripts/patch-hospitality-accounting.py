@@ -23,12 +23,12 @@ once(
     'net sales formula'
 )
 once(
-    'const expectedCashCents = cashCents - cashReturnsCents - voidsCents - hospitalityCents - expenseCents;',
+    'const expectedCashCents = cashCents - cashReturnsCents - voidsCents - expenseCents;',
     'const expectedCashCents = cashCents - expenseCents;',
     'expected drawer cash formula'
 )
 once(
-    'const finalRevenueCents = netSalesCents - expenseCents;',
+    'const finalRevenueCents = netSalesCents - expenseCents - hospitalityCents;',
     'const finalRevenueCents = netSalesCents - expenseCents;',
     'final revenue formula'
 )
