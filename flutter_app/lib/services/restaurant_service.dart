@@ -11,7 +11,7 @@ class RestaurantService {
   Stream<QuerySnapshot<Map<String,dynamic>>> menu() => col('menu').where('restaurantId', isEqualTo: restaurantId).where('active', isEqualTo: true).snapshots();
   Stream<QuerySnapshot<Map<String,dynamic>>> newOrders() => col('kitchen_orders').where('restaurantId', isEqualTo: restaurantId).where('status', isEqualTo: 'new').orderBy('createdAt').snapshots();
   Stream<QuerySnapshot<Map<String,dynamic>>> readyOrders() => col('kitchen_orders').where('restaurantId', isEqualTo: restaurantId).where('status', isEqualTo: 'ready').orderBy('createdAt', descending: true).snapshots();
-  Stream<QuerySnapshot<Map<String,dynamic>>> cashierOrders() => col('kitchen_orders').where('restaurantId', isEqualTo: restaurantId).orderBy('createdAt', descending: true).limit(30).snapshots();
+  Stream<QuerySnapshot<Map<String,dynamic>>> cashierOrders() => col('kitchen_orders').where('restaurantId', isEqualTo: restaurantId).where('cashierId', isEqualTo: uid).orderBy('createdAt', descending: true).limit(30).snapshots();
   Stream<QuerySnapshot<Map<String,dynamic>>> inventory() => col('inventory').where('restaurantId', isEqualTo: restaurantId).snapshots();
 
   Future<void> placeOrder(List<Map<String,dynamic>> cart, {required String paymentMethod}) async {
@@ -46,7 +46,7 @@ class RestaurantService {
         if (data['restaurantId'] != restaurantId) throw StateError('مكوّن المخزون لا يتبع هذا المطعم.');
         final current = (data['quantity'] as num? ?? 0).toInt();
         if (current < entry.value) throw StateError('المخزون غير كافٍ للصنف: ${data['itemName'] ?? entry.key}');
-        tx.update(snap.reference, {'quantity': current-entry.value, 'updatedAt': FieldValue.serverTimestamp()});
+        tx.update(snap.reference, {'quantity': current-entry.value, 'updatedAt': FieldValue.serverTimestamp()});\n        final movement = col('inventory_movements').doc();\n        tx.set(movement, {'restaurantId':restaurantId,'itemId':entry.key,'orderId':orderRef.id,'quantity':-entry.value,'type':'sale_consumption','createdBy':uid,'createdAt':FieldValue.serverTimestamp()});
       }
       final created = FieldValue.serverTimestamp();
       tx.set(orderRef, {'orderId':orderRef.id,'restaurantId':restaurantId,'items':items,'total':total,'status':'new','cashierId':uid,'paymentMethod':paymentMethod,'createdAt':created});
