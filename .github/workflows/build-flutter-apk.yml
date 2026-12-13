@@ -6,6 +6,9 @@ on:
     paths:
       - 'flutter_app/**'
       - '.github/workflows/build-flutter-apk.yml'
+concurrency:
+  group: flutter-apk-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
