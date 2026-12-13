@@ -58,8 +58,6 @@ class RestaurantService {
     final cancelRef = col('cancelled_orders').doc(orderId);
     await db.runTransaction((tx) async {
       final order = await tx.get(orderRef);
-      final existingCancellation = await tx.get(cancelRef);
-      if (existingCancellation.exists) throw StateError('سجل الإلغاء موجود مسبقاً.');
       if (!order.exists) throw StateError('الفاتورة غير موجودة.');
       final data = order.data()!;
       if (data['status'] == 'cancelled') throw StateError('الفاتورة ملغاة مسبقاً.');
