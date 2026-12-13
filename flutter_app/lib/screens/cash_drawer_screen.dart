@@ -24,6 +24,8 @@ class _CashDrawerScreenState extends State<CashDrawerScreen>{
     if(amount==null||amount<0){msg('أدخل مبلغ بداية صحيح');return;}
     setState(()=>busy=true);
     try{
+      final existing=await col.where('restaurantId',isEqualTo:widget.user.restaurantId).where('cashierId',isEqualTo:widget.user.uid).where('type',isEqualTo:'shift_open').where('closed',isEqualTo:false).limit(1).get();
+      if(existing.docs.any((d)=>d.id!='')){msg('يوجد شيفت مفتوح بالفعل.');return;}
       final ref=col.doc();
       await ref.set({'restaurantId':widget.user.restaurantId,'type':'shift_open','cashierId':widget.user.uid,'openAmount':amount,'closed':false,'createdAt':FieldValue.serverTimestamp()});
       shiftId=ref.id; msg('تم فتح الشيفت');
@@ -39,7 +41,7 @@ class _CashDrawerScreenState extends State<CashDrawerScreen>{
       if(!shiftSnap.exists)throw StateError('الشيفت غير موجود.');
       final startedAt=shiftSnap.data()?['createdAt'] as Timestamp?;
       if(startedAt==null)throw StateError('وقت فتح الشيفت غير متوفر.');
-      final sales=await col.where('restaurantId',isEqualTo:widget.user.restaurantId).where('cashierId',isEqualTo:widget.user.uid).where('type',isEqualTo:'sale').where('createdAt',isGreaterThanOrEqualTo:startedAt).get();
+      final sales=await col.where('restaurantId',isEqualTo:widget.user.restaurantId).where('cashierId',isEqualTo:widget.user.uid).where('type',whereIn:['sale','cash_sale','cash_reversal']).where('createdAt',isGreaterThanOrEqualTo:startedAt).get();
       final total=sales.docs.fold<double>(0,(v,d)=>v+((d.data()['amount'] as num?)?.toDouble()??0));
       final startAmount=(shiftSnap.data()?['openAmount'] as num?)?.toDouble()??0;
       final exp=startAmount+total;
