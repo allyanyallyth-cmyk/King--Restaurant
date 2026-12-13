@@ -61,7 +61,7 @@ class RestaurantService {
       final data = order.data()!;
       if (data['status'] == 'cancelled') throw StateError('الفاتورة ملغاة مسبقاً.');
       tx.update(orderRef, {'status':'cancelled','cancelledAt':FieldValue.serverTimestamp()});
-      tx.create(cancelRef, {'orderId':orderId,'restaurantId':restaurantId,'cancelledBy':uid,'cancelledAt':FieldValue.serverTimestamp(),'reason':reason.trim(),'total':data['total']});
+      tx.set(cancelRef, {'orderId':orderId,'restaurantId':restaurantId,'cancelledBy':uid,'cancelledAt':FieldValue.serverTimestamp(),'reason':reason.trim(),'total':data['total']});
       tx.update(col('kitchen_orders').doc(orderId), {'status':'cancelled'});
     });
   }
