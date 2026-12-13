@@ -14,8 +14,9 @@ class RestaurantService {
   Stream<QuerySnapshot<Map<String,dynamic>>> cashierOrders() => col('orders').where('restaurantId', isEqualTo: restaurantId).orderBy('createdAt', descending: true).limit(30).snapshots();
   Stream<QuerySnapshot<Map<String,dynamic>>> inventory() => col('inventory').where('restaurantId', isEqualTo: restaurantId).snapshots();
 
-  Future<void> placeOrder(List<Map<String,dynamic>> cart) async {
+  Future<void> placeOrder(List<Map<String,dynamic>> cart, {required String paymentMethod}) async {
     if (cart.isEmpty) throw StateError('الطلب فارغ.');
+    if (!['cash','card'].contains(paymentMethod)) throw ArgumentError('طريقة الدفع غير صحيحة.');
     final orderRef = col('orders').doc();
     final kitchenRef = col('kitchen_orders').doc(orderRef.id);
     final cashRef = col('cash_drawer').doc();
@@ -44,10 +45,10 @@ class RestaurantService {
         tx.update(snap.reference, {'quantity': current-entry.value, 'updatedAt': FieldValue.serverTimestamp()});
       }
       final created = FieldValue.serverTimestamp();
-      tx.set(orderRef, {'orderId':orderRef.id,'restaurantId':restaurantId,'items':items,'total':total,'status':'new','cashierId':uid,'createdAt':created});
+      tx.set(orderRef, {'orderId':orderRef.id,'restaurantId':restaurantId,'items':items,'total':total,'status':'new','cashierId':uid,'paymentMethod':paymentMethod,'createdAt':created});
       // Kitchen ticket deliberately excludes all monetary fields.
       tx.set(kitchenRef, {'orderId':orderRef.id,'restaurantId':restaurantId,'items':items.map((e)=>{'name':e['name'],'quantity':e['quantity']}).toList(),'status':'new','createdAt':created});
-      tx.set(cashRef, {'restaurantId':restaurantId,'type':'sale','orderId':orderRef.id,'amount':total,'cashierId':uid,'createdAt':created});
+      tx.set(cashRef, {'restaurantId':restaurantId,'type':paymentMethod == 'cash' ? 'cash_sale' : 'card_sale','orderId':orderRef.id,'amount':total,'cashierId':uid,'paymentMethod':paymentMethod,'createdAt':created});
     });
   }
 
@@ -64,6 +65,9 @@ class RestaurantService {
       if (data['status'] == 'cancelled') throw StateError('الفاتورة ملغاة مسبقاً.');
       tx.update(orderRef, {'status':'cancelled','cancelledAt':FieldValue.serverTimestamp()});
       tx.set(cancelRef, {'orderId':orderId,'restaurantId':restaurantId,'cancelledBy':uid,'cancelledAt':FieldValue.serverTimestamp(),'reason':reason.trim(),'total':data['total']});
+      final reversalRef = col('cash_drawer').doc('cancel_$orderId');
+      final paymentMethod = data['paymentMethod'] == 'card' ? 'card' : 'cash';
+      tx.set(reversalRef, {'restaurantId':restaurantId,'type':paymentMethod == 'cash' ? 'cash_reversal' : 'card_reversal','orderId':orderId,'amount':-((data['total'] as num?)?.toDouble() ?? 0),'cashierId':data['cashierId'],'createdBy':uid,'createdAt':FieldValue.serverTimestamp()});
       tx.update(col('kitchen_orders').doc(orderId), {'status':'cancelled'});
     });
   }
@@ -71,7 +75,7 @@ class RestaurantService {
   Future<void> markReady(String orderId) async {
     await db.runTransaction((tx) async {
       tx.update(col('kitchen_orders').doc(orderId), {'status':'ready','readyAt':FieldValue.serverTimestamp()});
-      tx.update(col('orders').doc(orderId), {'status':'ready','readyAt':FieldValue.serverTimestamp()});
+      
     });
   }
 
