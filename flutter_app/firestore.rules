@@ -26,11 +26,11 @@ service cloud.firestore {
    allow create: if role('cashier') && sameRestaurant(request.resource.data) && request.resource.data.cashierId == request.auth.uid && request.resource.data.status == 'new';
    allow update: if signedIn() && sameRestaurant(resource.data) && (
      (role('kitchen') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','readyAt']) && request.resource.data.status == 'ready')
-     || (role('cashier') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','cancelledAt']) && request.resource.data.status == 'cancelled'));
+     || (role('cashier') && resource.data.cashierId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','cancelledAt']) && request.resource.data.status == 'cancelled'));
    allow delete: if false;
   }
   match /kitchen_orders/{id} {
-   allow read: if role('kitchen') && sameRestaurant(resource.data);
+   allow read: if signedIn() && sameRestaurant(resource.data) && (profile().role in ['kitchen','cashier','supervisor','manager']);
    allow create: if role('cashier') && sameRestaurant(request.resource.data);
    allow update: if sameRestaurant(resource.data) && (
      (role('kitchen') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','readyAt']) && request.resource.data.status == 'ready')
@@ -60,7 +60,8 @@ service cloud.firestore {
   match /cash_drawer/{id} {
    allow read: if (staff() && sameRestaurant(resource.data)) || (role('cashier') && sameRestaurant(resource.data) && resource.data.cashierId == request.auth.uid);
    allow create: if role('cashier') && sameRestaurant(request.resource.data) && request.resource.data.cashierId == request.auth.uid;
-   allow update, delete: if false;
+   allow update: if role('cashier') && sameRestaurant(resource.data) && resource.data.cashierId == request.auth.uid && resource.data.type == 'shift_open' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed','closedAt']) && request.resource.data.closed == true;
+   allow delete: if false;
   }
   match /attendance/{id} {
    allow read: if (staff() && sameRestaurant(resource.data)) || (signedIn() && resource.data.userId == request.auth.uid && sameRestaurant(resource.data));
