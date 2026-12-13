@@ -20,7 +20,7 @@ class BasePage extends StatelessWidget {
 class CashierScreen extends StatefulWidget {const CashierScreen({super.key,required this.user});final AppUser user;@override State<CashierScreen> createState()=>_CashierState();}
 class _CashierState extends State<CashierScreen>{
  late final service=RestaurantService(widget.user.restaurantId);
- final cart=<String,Map<String,dynamic>>{}; bool busy=false;
+ final cart=<String,Map<String,dynamic>>{}; bool busy=false; String paymentMethod='cash';
  double get total=>cart.values.fold<double>(0,(a,b)=>a+((b['price'] as num).toDouble()*(b['quantity'] as int)));
  Future<void> cancel(String id)async{
   final ctl=TextEditingController();
@@ -40,8 +40,9 @@ class _CashierState extends State<CashierScreen>{
    ...cart.entries.map((e)=>ListTile(dense:true,title:Text(e.value['name']),subtitle:Text('الكمية: ${e.value['quantity']}'),trailing:IconButton(onPressed:()=>setState(()=>cart.remove(e.key)),icon:const Icon(Icons.remove_circle_outline)))),
    Text('الإجمالي: ${total.toStringAsFixed(2)}',style:Theme.of(context).textTheme.titleLarge),
   ])),
+  Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:DropdownButtonFormField<String>(value:paymentMethod,decoration:const InputDecoration(labelText:'طريقة الدفع'),items:const [DropdownMenuItem(value:'cash',child:Text('نقداً')),DropdownMenuItem(value:'card',child:Text('الشبكة / البطاقة'))],onChanged:(v){if(v!=null)setState(()=>paymentMethod=v);})),
   Padding(padding:const EdgeInsets.all(12),child:FilledButton.icon(onPressed:cart.isEmpty||busy?null:()async{
-   setState(()=>busy=true);try{await service.placeOrder(cart.values.toList());if(mounted)setState(cart.clear);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>busy=false);}
+   setState(()=>busy=true);try{await service.placeOrder(cart.values.toList(),paymentMethod:paymentMethod);if(mounted)setState(cart.clear);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>busy=false);}
   },icon:const Icon(Icons.check),label:Text(busy?'جارٍ الحفظ...':'إتمام الطلب • ${total.toStringAsFixed(2)}'))),
   const Divider(),
   const Padding(padding:EdgeInsets.all(8),child:Align(alignment:Alignment.centerRight,child:Text('الطلبات الجاهزة'))),
