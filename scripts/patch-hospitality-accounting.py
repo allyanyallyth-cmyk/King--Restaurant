@@ -18,7 +18,7 @@ once(
     'gross sales formula'
 )
 once(
-    'const netSalesCents = grossCents - totalDeductionsCents - hospitalityCents;',
+    'const netSalesCents = grossCents - totalDeductionsCents;',
     'const netSalesCents = cashCents + cardCents;',
     'net sales formula'
 )
