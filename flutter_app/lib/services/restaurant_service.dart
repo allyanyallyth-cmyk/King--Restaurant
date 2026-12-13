@@ -57,6 +57,8 @@ class RestaurantService {
     final cancelRef = col('cancelled_orders').doc(orderId);
     await db.runTransaction((tx) async {
       final order = await tx.get(orderRef);
+      final existingCancellation = await tx.get(cancelRef);
+      if (existingCancellation.exists) throw StateError('سجل الإلغاء موجود مسبقاً.');
       if (!order.exists) throw StateError('الفاتورة غير موجودة.');
       final data = order.data()!;
       if (data['status'] == 'cancelled') throw StateError('الفاتورة ملغاة مسبقاً.');
@@ -88,7 +90,7 @@ class RestaurantService {
   Future<void> closeDrawer(double openAmount, double closeAmount, double expectedAmount) async {
     final ref = col('cash_drawer').doc();
     await db.runTransaction((tx) async {
-      tx.create(ref, {'restaurantId':restaurantId,'type':'shift_close','openAmount':openAmount,'closeAmount':closeAmount,'expectedAmount':expectedAmount,'shortage':expectedAmount-closeAmount,'cashierId':uid,'createdAt':FieldValue.serverTimestamp()});
+      tx.set(ref, {'restaurantId':restaurantId,'type':'shift_close','openAmount':openAmount,'closeAmount':closeAmount,'expectedAmount':expectedAmount,'shortage':expectedAmount-closeAmount,'cashierId':uid,'createdAt':FieldValue.serverTimestamp()});
     });
   }
 }
