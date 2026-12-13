@@ -11,6 +11,7 @@ class RestaurantService {
   Stream<QuerySnapshot<Map<String,dynamic>>> menu() => col('menu').where('restaurantId', isEqualTo: restaurantId).where('active', isEqualTo: true).snapshots();
   Stream<QuerySnapshot<Map<String,dynamic>>> newOrders() => col('kitchen_orders').where('restaurantId', isEqualTo: restaurantId).where('status', isEqualTo: 'new').orderBy('createdAt').snapshots();
   Stream<QuerySnapshot<Map<String,dynamic>>> readyOrders() => col('orders').where('restaurantId', isEqualTo: restaurantId).where('status', isEqualTo: 'ready').orderBy('createdAt', descending: true).snapshots();
+  Stream<QuerySnapshot<Map<String,dynamic>>> cashierOrders() => col('orders').where('restaurantId', isEqualTo: restaurantId).orderBy('createdAt', descending: true).limit(30).snapshots();
   Stream<QuerySnapshot<Map<String,dynamic>>> inventory() => col('inventory').where('restaurantId', isEqualTo: restaurantId).snapshots();
 
   Future<void> placeOrder(List<Map<String,dynamic>> cart) async {
