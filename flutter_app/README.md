@@ -1,35 +1,57 @@
 # King Restaurant Flutter App
 
-An additive Flutter client under `flutter_app/`. The existing Capacitor application and its workflows are kept separate.
+Flutter Android client with shared, real-time Cloud Firestore data. This app is added under `flutter_app/`; the existing Capacitor app and `main` branch remain unchanged.
 
-## Features currently implemented
+## Shared phone architecture
 
-- Firebase Auth email/password login and Firestore role routing.
-- Cashier: menu, cart, cash/card tender choice, order creation, live order status and cancellation with reason.
-- Order creation atomically creates a financial order, a separate non-financial kitchen ticket, recipe-based inventory deductions, and a tender ledger entry.
-- Kitchen: real-time ticket stream containing item names and quantities only; mark ready without reading price-bearing orders or menu.
-- Inventory role: live stock, low-stock warning, stock receipt and movement log.
-- Attendance: own check-in/out, duplicate open-check prevention, delay minutes after 09:00 local device time.
-- Cash drawer: shift opening and immutable close audit; expected cash includes cash sales and cash reversals, not card payments.
-- Supervisor/manager: live orders, cancellations, low-stock, cash drawer and attendance summaries.
-- Firestore Security Rules in `firestore.rules`.
+All Android phones must install this same Flutter app, sign in to Firebase Authentication accounts provisioned by the restaurant administrator, and have a `users/{uid}` profile containing the same `restaurantId`. Firestore is the shared source of truth:
+- Cashier creates an order and a separate kitchen ticket in one Firestore transaction.
+- Kitchen phones receive `kitchen_orders` through live Firestore snapshots and can mark tickets ready.
+- Cashier phones see ticket status changes immediately.
+- Inventory, attendance, cash-drawer and supervisor screens subscribe to Firestore snapshots.
+- Every query is scoped by `restaurantId`; Firestore rules enforce role boundaries. Kitchen tickets contain names and quantities only, never prices or totals.
 
-## Firebase setup before running on devices
+## Firebase project to use
 
-1. Create/select a Firebase project.
-2. Enable **Authentication → Sign-in method → Email/Password**.
-3. Create a Firestore database.
-4. Register Android and iOS apps with the package/bundle IDs in the generated platform projects.
-5. Install native Firebase configuration:
-   - Android: place Firebase's `google-services.json` in `flutter_app/android/app/` and configure the Google Services Gradle plugin as directed by FlutterFire.
-   - iOS: add `GoogleService-Info.plist` to the Runner target in Xcode.
-6. Recommended: install FlutterFire CLI and run `flutterfire configure` from `flutter_app/`. If using generated options, initialize Firebase with `DefaultFirebaseOptions.currentPlatform` from `firebase_options.dart`.
-7. Publish `firestore.rules` from this folder in Firebase Console.
-8. Provision `users/{uid}` documents through a trusted administrator: `uid,name,phone,role,restaurantId`. Valid roles: `cashier,kitchen,inventory,supervisor,manager`. The client cannot create users or grant roles.
-9. Create menu documents: `restaurantId,name,price,image,active,recipe`. Recipe maps inventory document IDs to quantities per menu item, e.g. `{"meat-stock":1,"bread-stock":1,"cheese-stock":1}`.
-10. Create inventory documents: `restaurantId,itemName,quantity,minQuantity,unit`.
+The existing Firebase project previously used by the Capacitor version is **`restaurants-d6b4e`**. Its existing Realtime Database must remain untouched. Enable **Cloud Firestore** in this same Firebase project for the Flutter app; this does not delete or replace Realtime Database. The Flutter app uses Firestore, while the old Capacitor client currently uses Realtime Database. They will not share live records with each other until a separate migration/bridge is implemented.
 
-Run locally:
+Firebase Console: https://console.firebase.google.com/project/restaurants-d6b4e
+
+## One-time Android Firebase setup
+
+1. Open the Firebase Console project above.
+2. Go to **Build → Firestore Database → Create database** and create the database (choose the production mode; rules are supplied in `firestore.rules`). Select the appropriate region carefully; Firestore's database location cannot be changed after creation.
+3. Go to **Build → Authentication → Get started → Sign-in method**, enable **Email/Password**.
+4. Go to **Project settings → Your apps → Add app → Android**.
+5. Register this exact Android package name: **`com.example.king_restaurant_app`**. Do not use a different spelling or capitalization.
+6. Download `google-services.json`.
+7. In GitHub, open repository **Settings → Secrets and variables → Actions → New repository secret**. Name it **`GOOGLE_SERVICES_JSON_BASE64`** and set its value to the Base64 encoding of the complete JSON file. On a computer with the file, run:
+   ```bash
+   base64 -w 0 google-services.json
+   ```
+   On macOS use `base64 google-services.json | tr -d '\\n'`. Paste the output as the secret value. Never commit the JSON file or paste its contents into chat.
+8. Re-run the **Build Flutter Restaurant APK** workflow. When the secret exists, the workflow injects the file only into the temporary build runner and enables the Google Services Gradle plugin. Without this secret, CI can still produce a non-connected debug APK.
+9. Publish `firestore.rules` to Firestore → Rules.
+
+## Provisioning users and data
+
+Create each Firebase Authentication user in Authentication → Users, then create a Firestore document at `users/{the exact Auth UID}` with:
+```json
+{
+  "uid": "AUTH_UID",
+  "name": "اسم الموظف",
+  "phone": "05xxxxxxxx",
+  "role": "cashier",
+  "restaurantId": "branch1"
+}
+```
+Use one of these exact role values: `cashier`, `kitchen`, `inventory`, `supervisor`, `manager`. Use the same `restaurantId` for every staff member and data record belonging to the same restaurant/branch. A different branch ID isolates its data.
+
+Create menu documents in `menu` with `restaurantId,name,price,image,active,recipe`. The `recipe` map keys must be the document IDs of inventory records, and values are quantities consumed per menu item. Example: `{"meat-stock":1,"bread-stock":1}`.
+Create inventory documents in `inventory` with `restaurantId,itemName,quantity,minQuantity,unit`. The app reads these records and applies recipe deductions when the cashier places an order.
+
+## Build and test
+
 ```bash
 cd flutter_app
 flutter pub get
@@ -38,27 +60,24 @@ flutter test
 flutter run
 ```
 
-## GitHub Actions
-
-`.github/workflows/build-flutter-apk.yml` generates platform folders in the runner, runs `flutter analyze`, and builds/uploads a debug APK. Firebase credentials are not embedded in the repository or generated by CI. A successful APK build without Firebase configuration is not ready for real-device login.
+GitHub Actions builds a debug APK. Firebase config is deliberately stored as a GitHub Actions secret and is not committed to source control.
 
 ## Collections
 
-- `users`: user profile and role.
-- `menu`: price-bearing menu records; kitchen role is denied access.
+- `users`: Auth UID, name, phone, role, restaurantId.
+- `menu`: menu items and recipes (kitchen role cannot read this collection).
 - `orders`: financial order records.
-- `kitchen_orders`: separate ticket containing order ID, cashier ID, item names, quantities, status and timestamps only.
-- `inventory`, `inventory_movements`: stock and immutable receiving audit.
-- `cancelled_orders`: immutable cancellation reason/audit.
-- `cash_drawer`: cash/card ledger, shift opening and immutable shift closing.
-- `attendance`: check-in/out and calculated delay.
+- `kitchen_orders`: non-financial kitchen tickets.
+- `inventory`, `inventory_movements`: current stock and receiving audit.
+- `cancelled_orders`: cancellation reason/audit.
+- `cash_drawer`: cash/card ledger, shift opening and closing audit.
+- `attendance`: check-in/out.
 
-## Production limitations
+## Important production boundaries
 
-- A client-only Flutter + Firestore architecture cannot authoritatively validate prices, recipes, or stock deductions against a modified client. Transactions prevent ordinary race conditions but do not create a trusted server boundary. Production enforcement requires a trusted server/Cloud Function; that is outside the current Firebase Auth + Firestore-only constraint.
-- Lateness uses the phone's local clock. Payroll-grade attendance requires trusted time and configured shifts.
-- Absence totals cannot be calculated reliably until work schedules, rest days and approved leave are configured.
-- Cash/card are separated. Expected cash = opening cash + cash sales + cash reversals; card payments do not enter the physical drawer.
-- Cancellation creates a negative reversal ledger record but does not automatically restock ingredients; food may already have been prepared. Define a spoilage/return workflow before automatic restocking.
-- Compound queries may require composite indexes. Follow Firebase's index-creation link when prompted.
-- iOS archive/signing and device testing require macOS, Apple signing credentials and Firebase iOS configuration.
+- This client-only architecture cannot authoritatively verify prices, recipe contents or stock changes against a modified client. Firestore transactions prevent ordinary concurrent-update races, but do not replace trusted server validation. Enforcing financial integrity requires Cloud Functions or another trusted server.
+- Lateness uses the phone's local clock. Payroll-grade attendance needs trusted time and shift schedules. Absence cannot be calculated accurately until work schedules, rest days and approved leave exist.
+- Cash drawer expected cash = opening amount + cash sales + cash reversals; card payments are excluded.
+- Cancellation records a financial reversal but does not automatically restore ingredients because food may already have been prepared.
+- Composite queries may prompt Firebase to create indexes. Follow the index link shown in the app/log.
+- Existing Capacitor phones use Realtime Database and are not automatically synchronized with this Firestore schema.
