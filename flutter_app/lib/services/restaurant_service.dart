@@ -10,7 +10,7 @@ class RestaurantService {
 
   Stream<QuerySnapshot<Map<String,dynamic>>> menu() => col('menu').where('restaurantId', isEqualTo: restaurantId).where('active', isEqualTo: true).snapshots();
   Stream<QuerySnapshot<Map<String,dynamic>>> newOrders() => col('kitchen_orders').where('restaurantId', isEqualTo: restaurantId).where('status', isEqualTo: 'new').orderBy('createdAt').snapshots();
-  Stream<QuerySnapshot<Map<String,dynamic>>> readyOrders() => col('orders').where('restaurantId', isEqualTo: restaurantId).where('status', isEqualTo: 'ready').orderBy('createdAt', descending: true).snapshots();
+  Stream<QuerySnapshot<Map<String,dynamic>>> readyOrders() => col('kitchen_orders').where('restaurantId', isEqualTo: restaurantId).where('status', isEqualTo: 'ready').orderBy('createdAt', descending: true).snapshots();
   Stream<QuerySnapshot<Map<String,dynamic>>> cashierOrders() => col('kitchen_orders').where('restaurantId', isEqualTo: restaurantId).orderBy('createdAt', descending: true).limit(30).snapshots();
   Stream<QuerySnapshot<Map<String,dynamic>>> inventory() => col('inventory').where('restaurantId', isEqualTo: restaurantId).snapshots();
 
@@ -26,11 +26,14 @@ class RestaurantService {
       final items = <Map<String,dynamic>>[];
       for (final line in cart) {
         final qty = (line['quantity'] as num).toInt();
+        if (qty <= 0) throw StateError('كمية الصنف غير صحيحة.');
         total += (line['price'] as num).toDouble() * qty;
         items.add({...line});
         final recipe = Map<String,dynamic>.from(line['recipe'] ?? {});
         for (final entry in recipe.entries) {
-          required[entry.key] = (required[entry.key] ?? 0) + (entry.value as num).toInt() * qty;
+          final needed = (entry.value as num).toInt() * qty;
+          if (needed < 0) throw StateError('وصفة المخزون غير صحيحة.');
+          required[entry.key] = (required[entry.key] ?? 0) + needed;
         }
       }
       final refs = required.keys.map((id) => col('inventory').doc(id)).toList();
@@ -40,6 +43,7 @@ class RestaurantService {
         final snap = docs[entry.key]!;
         if (!snap.exists) throw StateError('مكوّن مخزون غير موجود: ${entry.key}');
         final data = snap.data()!;
+        if (data['restaurantId'] != restaurantId) throw StateError('مكوّن المخزون لا يتبع هذا المطعم.');
         final current = (data['quantity'] as num? ?? 0).toInt();
         if (current < entry.value) throw StateError('المخزون غير كافٍ للصنف: ${data['itemName'] ?? entry.key}');
         tx.update(snap.reference, {'quantity': current-entry.value, 'updatedAt': FieldValue.serverTimestamp()});
@@ -60,6 +64,7 @@ class RestaurantService {
       final order = await tx.get(orderRef);
       if (!order.exists) throw StateError('الفاتورة غير موجودة.');
       final data = order.data()!;
+      if (data['restaurantId'] != restaurantId) throw StateError('الفاتورة لا تتبع هذا المطعم.');
       if (data['status'] == 'cancelled') throw StateError('الفاتورة ملغاة مسبقاً.');
       tx.update(orderRef, {'status':'cancelled','cancelledAt':FieldValue.serverTimestamp()});
       tx.set(cancelRef, {'orderId':orderId,'restaurantId':restaurantId,'cancelledBy':uid,'cancelledAt':FieldValue.serverTimestamp(),'reason':reason.trim(),'total':data['total']});
@@ -71,10 +76,7 @@ class RestaurantService {
   }
 
   Future<void> markReady(String orderId) async {
-    await db.runTransaction((tx) async {
-      tx.update(col('kitchen_orders').doc(orderId), {'status':'ready','readyAt':FieldValue.serverTimestamp()});
-      
-    });
+    await col('kitchen_orders').doc(orderId).update({'status':'ready','readyAt':FieldValue.serverTimestamp()});
   }
 
   Future<void> receiveStock(String itemId, int quantity) async {
@@ -82,17 +84,10 @@ class RestaurantService {
     final ref = col('inventory').doc(itemId);
     await db.runTransaction((tx) async {
       final snap = await tx.get(ref);
-      if (!snap.exists) throw StateError('الصنف غير موجود.');
+      if (!snap.exists || snap.data()?['restaurantId'] != restaurantId) throw StateError('الصنف غير موجود في هذا المطعم.');
       tx.update(ref, {'quantity':FieldValue.increment(quantity),'updatedAt':FieldValue.serverTimestamp()});
       final log = col('inventory_movements').doc();
       tx.set(log, {'restaurantId':restaurantId,'itemId':itemId,'quantity':quantity,'type':'receipt','createdBy':uid,'createdAt':FieldValue.serverTimestamp()});
-    });
-  }
-
-  Future<void> closeDrawer(double openAmount, double closeAmount, double expectedAmount) async {
-    final ref = col('cash_drawer').doc();
-    await db.runTransaction((tx) async {
-      tx.set(ref, {'restaurantId':restaurantId,'type':'shift_close','openAmount':openAmount,'closeAmount':closeAmount,'expectedAmount':expectedAmount,'shortage':expectedAmount-closeAmount,'cashierId':uid,'createdAt':FieldValue.serverTimestamp()});
     });
   }
 }
