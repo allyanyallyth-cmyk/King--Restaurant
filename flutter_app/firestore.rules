@@ -30,7 +30,7 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /kitchen_orders/{id} {
-   allow read: if signedIn() && sameRestaurant(resource.data) && (profile().role in ['kitchen','cashier','supervisor','manager']);
+   allow read: if signedIn() && sameRestaurant(resource.data) && (profile().role in ['kitchen','supervisor','manager'] || (role('cashier') && resource.data.cashierId == request.auth.uid));
    allow create: if role('cashier') && sameRestaurant(request.resource.data);
    allow update: if sameRestaurant(resource.data) && (
      (role('kitchen') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','readyAt']) && request.resource.data.status == 'ready')
