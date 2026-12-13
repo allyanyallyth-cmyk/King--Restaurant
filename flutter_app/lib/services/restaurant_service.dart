@@ -46,7 +46,9 @@ class RestaurantService {
         if (data['restaurantId'] != restaurantId) throw StateError('مكوّن المخزون لا يتبع هذا المطعم.');
         final current = (data['quantity'] as num? ?? 0).toInt();
         if (current < entry.value) throw StateError('المخزون غير كافٍ للصنف: ${data['itemName'] ?? entry.key}');
-        tx.update(snap.reference, {'quantity': current-entry.value, 'updatedAt': FieldValue.serverTimestamp()});\n        final movement = col('inventory_movements').doc();\n        tx.set(movement, {'restaurantId':restaurantId,'itemId':entry.key,'orderId':orderRef.id,'quantity':-entry.value,'type':'sale_consumption','createdBy':uid,'createdAt':FieldValue.serverTimestamp()});
+        tx.update(snap.reference, {'quantity': current-entry.value, 'updatedAt': FieldValue.serverTimestamp()});
+        final movement = col('inventory_movements').doc();
+        tx.set(movement, {'restaurantId':restaurantId,'itemId':entry.key,'orderId':orderRef.id,'quantity':-entry.value,'type':'sale_consumption','createdBy':uid,'createdAt':FieldValue.serverTimestamp()});
       }
       final created = FieldValue.serverTimestamp();
       tx.set(orderRef, {'orderId':orderRef.id,'restaurantId':restaurantId,'items':items,'total':total,'status':'new','cashierId':uid,'paymentMethod':paymentMethod,'createdAt':created});
