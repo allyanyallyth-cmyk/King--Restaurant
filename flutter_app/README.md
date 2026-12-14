@@ -83,6 +83,28 @@ The **تقارير مطعمي Reports** module is available from the report icon
 
 Before using it, publish the updated Firestore rules and composite indexes. From the repository root, run `firebase deploy --only firestore:rules,firestore:indexes --project restaurants-d6b4e` (after installing Firebase CLI and authenticating). The repository now includes `firebase.json` and `firestore.indexes.json` for this deployment. The daily module reads and writes `raw_inventory`, `daily_cooking`, `daily_closing` and `daily_reports`; all are scoped by `restaurantId`. Daily inventory snapshots are stored with the `date` field so a new business day does not mix its opening balance with the previous day's report. The PDF export loads the Noto Naskh Arabic font when creating the document, so first-time PDF export requires an internet connection.
 
+
+## Staff sign-in and supervisor user management
+
+The login screen provides four selectable sections: supervisor, inventory, kitchen and cashier. Employees sign in with the username and password created by the supervisor. The selected section is checked against the role stored in `users/{uid}`; a mismatch signs the account back out. Existing non-manager Firebase email/password accounts remain supported by entering their email address in the username field.
+
+Only a `supervisor` sees the separate **إدارة المستخدمين** screen. It creates staff accounts, assigns one of the four roles, and can reset an employee password. Passwords are never stored in Firestore. These operations use trusted Firebase Cloud Functions with the Admin SDK; every request verifies the caller's supervisor role and restaurant scope. The Firestore rules also restrict employee data and operational collections by role; the supervisor is the only elevated role.
+
+### One-time deployment required for account management
+
+1. Install Firebase CLI and authenticate with an account that can deploy functions to project `restaurants-d6b4e`.
+2. Confirm Cloud Functions deployment prerequisites for the Firebase project (the project may need the Blaze billing plan; Firebase will show this during deployment).
+3. From repository root run:
+   ```bash
+   npm --prefix functions install
+   firebase deploy --only functions,firestore:rules --project restaurants-d6b4e
+   ```
+4. Rebuild and install the Flutter APK after the workflow completes.
+
+The callable functions are deployed in `us-central1`. Firebase Authentication **Email/Password** must remain enabled. New accounts use an internal Firebase Auth email derived from the unique username; staff enter only their username in the app and do not need a real email address. Usernames are globally unique, 3–24 English letters/numbers/dots/underscores/hyphens. Passwords must be at least 8 characters. Do not store passwords in Firestore.
+
+A supervisor must already have a valid `users/{uid}` profile with role `supervisor` and the correct `restaurantId` before using this screen. Existing accounts with the legacy `manager` role must be migrated to `supervisor` in the trusted Firebase console before using the new four-role login. The Functions source is committed but is not deployed to Firebase by GitHub Actions. Until the one-time deployment above is completed, account creation and password changes will return a service-not-available error; existing Firebase sign-in remains available.
+
 ## Important production boundaries
 
 - This client-only architecture cannot authoritatively verify prices, recipe contents or stock changes against a modified client. Firestore transactions prevent ordinary concurrent-update races, but do not replace trusted server validation. Enforcing financial integrity requires Cloud Functions or another trusted server.
