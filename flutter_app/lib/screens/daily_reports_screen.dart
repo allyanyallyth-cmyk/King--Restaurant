@@ -254,10 +254,11 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
           .fold<double>(0, (sum, d) => sum + (d.data()['totalCooked'] as num? ?? 0).toDouble());
       final related = closingRows.where((d) => d.data()['rawItemId'] == row.id);
       final waste = related.fold<double>(0, (sum, d) => sum + (d.data()['waste'] as num? ?? 0).toDouble());
+      final pulled = (x['consumed'] as num? ?? 0).toDouble();
       (groups[unitName] ??= []).add({
         'name': x['itemName'], 'start': (x['opening'] as num? ?? 0) + (x['added'] as num? ?? 0),
-        'pulled': x['consumed'] ?? 0, 'remaining': x['quantity'] ?? 0,
-        'cooked': cooked, 'waste': waste, 'pending': pendingFor(row.id),
+        'pulled': pulled, 'remaining': x['quantity'] ?? 0,
+        'cooked': cooked, 'waste': waste, 'pending': pulled - cooked - waste,
       });
     }
     return groups;
@@ -555,7 +556,7 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
         OutlinedButton.icon(onPressed: exportPdf, icon: const Icon(Icons.picture_as_pdf), label: const Text('تصدير PDF')),
       ]),
       const SizedBox(height: 8),
-      FilledButton.icon(onPressed: locked ? null : sendReport,
+      if (manager) FilledButton.icon(onPressed: locked ? null : sendReport,
           style: FilledButton.styleFrom(backgroundColor: _green), icon: const Icon(Icons.lock),
           label: Text(locked ? 'التقرير مقفل' : 'إرسال التقرير للمدير وقفل اليوم')),
     ]);
