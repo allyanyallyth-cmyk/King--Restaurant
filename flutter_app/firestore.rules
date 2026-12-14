@@ -66,7 +66,7 @@ service cloud.firestore {
   }
   match /cash_drawer/{id} {
    allow read: if (staff() && sameRestaurant(resource.data)) || (role('cashier') && sameRestaurant(resource.data) && resource.data.cashierId == request.auth.uid);
-   allow create: if (role('cashier') || staff()) && sameRestaurant(request.resource.data) && request.resource.data.cashierId == request.auth.uid;
+   allow create: if sameRestaurant(request.resource.data) && ((role('cashier') && request.resource.data.cashierId == request.auth.uid) || staff());
    allow update: if sameRestaurant(resource.data) && resource.data.type == 'shift_open' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed','closedAt']) && request.resource.data.closed == true && ((role('cashier') && resource.data.cashierId == request.auth.uid) || staff());
    allow delete: if false;
   }
