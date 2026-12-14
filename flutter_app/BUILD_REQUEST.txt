@@ -1,0 +1,2 @@
+Fresh Android APK build requested on 2026-12-14.
+This file is a build trigger only; it does not change application source code.
