@@ -30,7 +30,7 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /kitchen_orders/{id} {
-   allow read: if signedIn() && sameRestaurant(resource.data) && (profile().role in ['kitchen','supervisor','manager'] || (role('cashier') && resource.data.cashierId == request.auth.uid));
+   allow read: if signedIn() && sameRestaurant(resource.data) && (profile().role in ['kitchen','supervisor'] || (role('cashier') && resource.data.cashierId == request.auth.uid));
    allow create: if role('cashier') && sameRestaurant(request.resource.data);
    allow update: if sameRestaurant(resource.data) && (
      (role('kitchen') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','readyAt']) && request.resource.data.status == 'ready')
@@ -46,11 +46,12 @@ service cloud.firestore {
    allow read: if sameRestaurant(resource.data) && (staff() || role('inventory') || role('cashier'));
    allow create: if role('inventory') && sameRestaurant(request.resource.data);
    allow update: if sameRestaurant(resource.data) && (
-     (role('inventory') && sameRestaurant(request.resource.data))
+     (staff() && sameRestaurant(request.resource.data))
+     || (role('inventory') && sameRestaurant(request.resource.data))
      || (role('cashier') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity','updatedAt'])
        && request.resource.data.quantity is number && request.resource.data.quantity >= 0
        && request.resource.data.quantity <= resource.data.quantity));
-   allow delete: if role('manager') && sameRestaurant(resource.data);
+   allow delete: if staff() && sameRestaurant(resource.data);
   }
   match /inventory_movements/{id} {
    allow read: if staff() && sameRestaurant(resource.data) || (role('inventory') && sameRestaurant(resource.data));
@@ -80,7 +81,7 @@ service cloud.firestore {
   }
   match /raw_inventory/{id} {
    allow read: if signedIn() && sameRestaurant(resource.data)
-     && profile().role in ['inventory','kitchen','supervisor','manager'];
+     && profile().role in ['inventory','kitchen','supervisor'];
    allow create: if (role('inventory') || staff()) && sameRestaurant(request.resource.data) && dayOpen(request.resource.data);
    allow update: if sameRestaurant(resource.data) && dayOpen(resource.data) && (
      ((role('inventory') || staff()) && sameRestaurant(request.resource.data))
