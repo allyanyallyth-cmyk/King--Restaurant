@@ -70,7 +70,7 @@ class _CashDrawerScreenState extends State<CashDrawerScreen>{
       ],
     ));
     controller.dispose();
-    if(actual==null||actual<0)return;
+    if(!mounted||actual==null||actual<0)return;
     setState(()=>busy=true);
     try{
       final cashierId=(data['cashierId']??'').toString();
