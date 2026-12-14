@@ -19,7 +19,32 @@ class BasePage extends StatelessWidget {
    IconButton(tooltip:'الحضور والانصراف',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AttendanceScreen(user:user))),icon:const Icon(Icons.event_available)),
    if(user.role==AppRole.cashier)IconButton(tooltip:'درج الكاشير',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CashDrawerScreen(user:user))),icon:const Icon(Icons.point_of_sale)),
    IconButton(onPressed:()=>AuthService.instance.signOut(),icon:const Icon(Icons.logout))
-  ]),body:child);
+  ]),
+  drawer: user.role==AppRole.supervisor ? Drawer(
+   child:SafeArea(child:ListView(padding:EdgeInsets.zero,children:[
+    DrawerHeader(decoration:const BoxDecoration(color:Color(0xff183c32)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.end,children:[
+     const Icon(Icons.restaurant_menu,color:Colors.white,size:34),
+     const SizedBox(height:8),
+     Text('إدارة المطعم',style:Theme.of(context).textTheme.titleLarge?.copyWith(color:Colors.white)),
+     Text(user.name,style:const TextStyle(color:Colors.white70)),
+     const Text('صلاحية مشرف شاملة',style:TextStyle(color:Colors.white70)),
+    ])),
+    ListTile(leading:const Icon(Icons.dashboard),title:const Text('لوحة المشرف'),onTap:()=>Navigator.pop(context)),
+    ListTile(leading:const Icon(Icons.point_of_sale),title:const Text('قسم الكاشير'),onTap:()=>_openSection(context,CashierScreen(user:user))),
+    ListTile(leading:const Icon(Icons.soup_kitchen),title:const Text('قسم المطبخ'),onTap:()=>_openSection(context,KitchenScreen(user:user))),
+    ListTile(leading:const Icon(Icons.inventory_2),title:const Text('قسم المخزون'),onTap:()=>_openSection(context,DailyReportsScreen(user:user,initialTab:0))),
+    ListTile(leading:const Icon(Icons.assessment),title:const Text('التقارير اليومية'),onTap:()=>_openSection(context,DailyReportsScreen(user:user,initialTab:3))),
+    ListTile(leading:const Icon(Icons.event_available),title:const Text('الحضور والانصراف'),onTap:()=>_openSection(context,AttendanceScreen(user:user))),
+    ListTile(leading:const Icon(Icons.account_balance_wallet),title:const Text('درج الكاشير'),onTap:()=>_openSection(context,CashDrawerScreen(user:user))),
+    ListTile(leading:const Icon(Icons.manage_accounts),title:const Text('إدارة المستخدمين'),onTap:()=>_openSection(context,UserManagementScreen(user:user))),
+   ])),
+  ):null,
+  body:child);
+ 
+ void _openSection(BuildContext context,Widget page){
+  Navigator.pop(context);
+  Navigator.push(context,MaterialPageRoute(builder:(_)=>page));
+ }
 }
 
 class CashierScreen extends StatefulWidget {const CashierScreen({super.key,required this.user});final AppUser user;@override State<CashierScreen> createState()=>_CashierState();}
