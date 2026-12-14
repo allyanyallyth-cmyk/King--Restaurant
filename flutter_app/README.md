@@ -84,28 +84,24 @@ The **تقارير مطعمي Reports** module is available from the report icon
 Before using it, publish the updated Firestore rules and composite indexes. From the repository root, run `firebase deploy --only firestore:rules,firestore:indexes --project restaurants-d6b4e` (after installing Firebase CLI and authenticating). The repository now includes `firebase.json` and `firestore.indexes.json` for this deployment. The daily module reads and writes `raw_inventory`, `daily_cooking`, `daily_closing` and `daily_reports`; all are scoped by `restaurantId`. Daily inventory snapshots are stored with the `date` field so a new business day does not mix its opening balance with the previous day's report. The PDF export loads the Noto Naskh Arabic font when creating the document, so first-time PDF export requires an internet connection.
 
 
-## Staff sign-in and supervisor user management
+## Staff sign-in and supervisor user management (Spark plan)
 
-The login screen provides four selectable sections: supervisor, inventory, kitchen and cashier. Employees sign in with the username and password created by the supervisor. The selected section is checked against the role stored in `users/{uid}`; a mismatch signs the account back out. Existing non-manager Firebase email/password accounts remain supported by entering their email address in the username field.
+The login screen supports supervisor, inventory, kitchen and cashier roles. Employees sign in with a username and password. The app converts a username to `username@users.kingrestaurant.app`, then checks the selected section against the role stored in `users/{uid}`. Existing Firebase email/password accounts can also sign in using their email address.
 
-Only a `supervisor` sees the separate **إدارة المستخدمين** screen. It creates staff accounts, assigns one of the four roles, and can reset an employee password. Passwords are never stored in Firestore. These operations use trusted Firebase Cloud Functions with the Admin SDK; every request verifies the caller's supervisor role and restaurant scope. The Firestore rules also restrict employee data and operational collections by role; the supervisor is the only elevated role.
+To stay on the Firebase Spark plan, staff accounts must be provisioned manually in Firebase Console. Creating Firebase Authentication users or changing their passwords on behalf of a supervisor requires a trusted server with the Firebase Admin SDK; client-side code must not be given that authority.
 
-The supervisor role now has a dedicated navigation drawer covering the supervisor dashboard, cashier, kitchen, daily raw-stock and cooking workflow, daily reports, attendance, cash drawer, and user management. The cash-drawer screen also includes a supervisor-only restaurant-wide ledger view, showing open/closed shifts, sales entries, and cash/card reversals for all cashiers, with the ability to close an employee's open shift and save an audited expected-versus-actual cash result. Supervisor access is also granted in Firestore for the corresponding operational actions (order creation/updates, kitchen tickets, stock receipts, cash-drawer entries, and attendance administration), while non-supervisor employee roles remain restricted to their assigned workflows.
+For each employee:
+1. In Firebase Authentication → Users, select Add user. Use the internal email `<username>@users.kingrestaurant.app` and a password of at least 8 characters.
+2. Copy the exact UID created by Authentication.
+3. In Firestore, create `users/{UID}` using that exact UID as the document ID.
+4. Add fields: `uid` (String), `name` (String), `phone` (String), `role` (String), and `restaurantId` (String).
+5. Use one of these exact role values: `cashier`, `kitchen`, `inventory`, `supervisor`, `manager`. Use the same `restaurantId` for all staff and data belonging to the same restaurant.
 
-### One-time deployment required for account management
+The in-app **إدارة المستخدمين** screen explains this procedure and lists the restaurant's existing user profiles. It does not create Auth users or change passwords. Password changes must be performed by an authorized administrator in Firebase Authentication. Never store passwords in Firestore.
 
-1. Install Firebase CLI and authenticate with an account that can deploy functions to project `restaurants-d6b4e`.
-2. Confirm Cloud Functions deployment prerequisites for the Firebase project (the project may need the Blaze billing plan; Firebase will show this during deployment).
-3. From repository root run:
-   ```bash
-   npm --prefix functions install
-   firebase deploy --only functions,firestore:rules,firestore:indexes --project restaurants-d6b4e
-   ```
-4. Rebuild and install the Flutter APK after the workflow completes.
+The supervisor role retains access to the supervisor dashboard, cashier, kitchen, inventory workflow, daily reports, attendance, cash drawer and user management. Employee roles remain subject to the existing Firestore rules and role-specific navigation.
 
-The callable functions are deployed in `us-central1`. Firebase Authentication **Email/Password** must remain enabled. New accounts use an internal Firebase Auth email derived from the unique username; staff enter only their username in the app and do not need a real email address. Usernames are globally unique, 3–24 English letters/numbers/dots/underscores/hyphens. Passwords must be at least 8 characters. Do not store passwords in Firestore.
-
-A supervisor must already have a valid `users/{uid}` profile with role `supervisor` and the correct `restaurantId` before using this screen. Existing accounts with the legacy `manager` role must be migrated to `supervisor` in the trusted Firebase console before using the new four-role login. The Functions source is committed but is not deployed to Firebase by GitHub Actions. Until the one-time deployment above is completed, account creation and password changes will return a service-not-available error; existing Firebase sign-in remains available.
+No Cloud Functions deployment or Blaze upgrade is required for sign-in, Firestore synchronization, or manual account provisioning. The Functions source folder is retained in the repository for a possible future trusted-server deployment; it is not used by this Spark-compatible Flutter client.
 
 ## Important production boundaries
 
