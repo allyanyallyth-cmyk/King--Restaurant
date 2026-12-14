@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/app_user.dart';
 import '../screens/role_screens.dart';
+import '../screens/daily_reports_screen.dart';
 import '../services/auth_service.dart';
 
 class RoleRouter extends StatelessWidget {
@@ -16,7 +17,7 @@ class RoleRouter extends StatelessWidget {
       switch (user.role) {
         case AppRole.cashier: return CashierScreen(user:user);
         case AppRole.kitchen: return KitchenScreen(user:user);
-        case AppRole.inventory: return InventoryScreen(user:user);
+        case AppRole.inventory: return DailyReportsScreen(user:user, initialTab:0);
         case AppRole.supervisor:
         case AppRole.manager: return SupervisorDashboard(user:user);
       }

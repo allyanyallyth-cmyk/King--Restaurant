@@ -91,7 +91,8 @@ service cloud.firestore {
        && request.resource.data.quantity <= resource.data.quantity
        && request.resource.data.consumed >= resource.data.consumed)
    );
-   allow delete: if false;
+   allow delete: if (role('inventory') || staff()) && sameRestaurant(resource.data)
+     && dayOpen(resource.data) && resource.data.consumed == 0;
   }
   match /daily_cooking/{id} {
    allow read: if signedIn() && sameRestaurant(resource.data);

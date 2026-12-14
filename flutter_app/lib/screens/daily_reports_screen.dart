@@ -34,6 +34,7 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
   final Map<String, TextEditingController> soldInputs = {};
   final Map<String, TextEditingController> wasteInputs = {};
   final Map<String, TextEditingController> actualInputs = {};
+  final Map<String, TextEditingController> quantityInputs = {};
   List<QueryDocumentSnapshot<Map<String, dynamic>>> rawRows = [];
   List<QueryDocumentSnapshot<Map<String, dynamic>>> cookingRows = [];
   List<QueryDocumentSnapshot<Map<String, dynamic>>> closingRows = [];
@@ -69,7 +70,7 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
     itemName.dispose(); openingQty.dispose(); receiptQty.dispose(); rawTaken.dispose();
     extraDish.dispose(); extraDishQty.dispose();
     for (final c in outputs.values) { c.dispose(); }
-    for (final c in [...soldInputs.values, ...wasteInputs.values, ...actualInputs.values]) { c.dispose(); }
+    for (final c in [...soldInputs.values, ...wasteInputs.values, ...actualInputs.values, ...quantityInputs.values]) { c.dispose(); }
     super.dispose();
   }
 
@@ -84,12 +85,18 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
       if (!mounted) return;
       setState(() {
         rawRows = (result[0] as QuerySnapshot<Map<String, dynamic>>).docs;
+        for (final row in rawRows) {
+          quantityInputs.putIfAbsent(row.id, () => TextEditingController());
+          quantityInputs[row.id]!.text = (row.data()['quantity'] ?? 0).toString();
+        }
         cookingRows = (result[1] as QuerySnapshot<Map<String, dynamic>>).docs;
         closingRows = (result[2] as QuerySnapshot<Map<String, dynamic>>).docs;
         final report = (result[3] as DocumentSnapshot<Map<String, dynamic>>).data();
         locked = report?['isLocked'] == true;
         sentTime = report?['sentTimeFormatted'] as String?;
-        if (selectedRaw == null && rawRows.isNotEmpty) selectedRaw = rawRows.first.id;
+        if (selectedRaw == null || !rawRows.any((r) => r.id == selectedRaw)) {
+          selectedRaw = rawRows.isEmpty ? null : rawRows.first.id;
+        }
         for (final row in closingRows) {
           final x = row.data();
           soldInputs.putIfAbsent(row.id, () => TextEditingController());
@@ -155,6 +162,68 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
     });
     receiptQty.clear();
   }, 'تم تسجيل الوارد');
+
+  Future<void> saveRawQuantities() => execute(() async {
+    final batch = db.batch();
+    for (final row in rawRows) {
+      final x = row.data();
+      final quantity = number(quantityInputs[row.id]?.text);
+      if (quantity < 0) throw StateError('لا يمكن أن يكون رصيد المخزون سالباً.');
+      final consumed = (x['consumed'] as num? ?? 0).toDouble();
+      final added = (x['added'] as num? ?? 0).toDouble();
+      var opening = quantity + consumed - added;
+      if (opening < 0) opening = quantity;
+      batch.update(row.reference, {
+        'quantity': quantity,
+        'opening': opening,
+        'lastUpdated': FieldValue.serverTimestamp(),
+      });
+    }
+    if (rawRows.isNotEmpty) await batch.commit();
+  }, 'تم حفظ وتحديث دفتر المخزون الخام');
+
+  Future<void> deleteRaw(String id) async {
+    final matches = rawRows.where((r) => r.id == id).toList();
+    if (matches.isEmpty) return;
+    final row = matches.first;
+    final x = row.data();
+    final hasMovements = (x['consumed'] as num? ?? 0) > 0 ||
+        cookingRows.any((c) => c.data()['rawItemId'] == id);
+    if (hasMovements) {
+      notify('لا يمكن حذف "${x["itemName"]}" لوجود حركات صرف مسجلة عليه.', error: true);
+      return;
+    }
+    if (rawRows.length <= 1) {
+      notify('يجب الاحتفاظ بصنف خام واحد على الأقل.', error: true);
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف صنف المخزون'),
+        content: Text('هل تريد حذف "${x["itemName"]}"؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('حذف')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await execute(() async {
+      final ref = collection('raw_inventory').doc(id);
+      await db.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        if (!snap.exists || snap.data()?['restaurantId'] != restaurantId) {
+          throw StateError('الصنف غير موجود.');
+        }
+        if ((snap.data()?['consumed'] as num? ?? 0) > 0) {
+          throw StateError('لا يمكن حذف صنف عليه حركات صرف.');
+        }
+        tx.delete(ref);
+      });
+      if (selectedRaw == id) selectedRaw = null;
+    }, 'تم حذف الصنف');
+  }
 
   double pendingFor(String id) {
     final rows = cookingRows.where((d) => d.data()['rawItemId'] == id).toList();
@@ -418,6 +487,58 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
 
   Widget _rawPage() => ListView(padding: const EdgeInsets.all(12), children: [
     section('الرصيد الحالي للمخزون الخام', Column(children: [
+      const Align(alignment: Alignment.centerRight, child: Text('المتاح = افتتاحي + الوارد - المنصرف', style: TextStyle(color: _green, fontSize: 11))),
+      for (final row in rawRows) Builder(builder: (_) {
+        final x = row.data();
+        final qty = (x['quantity'] as num? ?? 0).toDouble();
+        final consumed = (x['consumed'] as num? ?? 0).toDouble();
+        final moved = consumed > 0 || cookingRows.any((c) => c.data()['rawItemId'] == row.id);
+        final low = qty <= 10;
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: low ? _gold : const Color(0xffE0E6E2)),
+            ),
+            child: Column(children: [
+              Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(x['itemName'].toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text('افتتاحي: ${x["opening"] ?? 0} • وارد: +${x["added"] ?? 0} • منصرف: -${x["consumed"] ?? 0}',
+                    style: const TextStyle(fontSize: 10, color: Colors.black54)),
+                ])),
+                SizedBox(width: 92, child: numberField(quantityInputs[row.id]!, 'الرصيد')),
+                const SizedBox(width: 5),
+                Text((x['unit'] ?? 'حبة').toString(), style: const TextStyle(color: _green, fontWeight: FontWeight.bold)),
+                if (rawRows.length > 1) IconButton(
+                  tooltip: moved ? 'لا يمكن حذف صنف عليه حركات صرف' : 'حذف الصنف',
+                  onPressed: locked || moved ? null : () => deleteRaw(row.id),
+                  icon: const Icon(Icons.delete_outline, color: Colors.red),
+                ),
+              ]),
+              if (low) Align(
+                alignment: Alignment.centerRight,
+                child: Text('⚠️ تنبيه مخزن: الرصيد منخفض (${qty.toString()} ${x["unit"] ?? "حبة"})',
+                  style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 11)),
+              ),
+            ]),
+          ),
+        );
+      }),
+      if (rawRows.isEmpty) const Text('لا توجد أصناف خام بعد.'),
+      const SizedBox(height: 8),
+      FilledButton.icon(
+        onPressed: locked || rawRows.isEmpty ? null : saveRawQuantities,
+        style: FilledButton.styleFrom(backgroundColor: _green),
+        icon: const Icon(Icons.save_outlined),
+        label: const Text('حفظ المخزون'),
+      ),
+    ])),
+    const SizedBox(height: 10),
+    section('إضافة صنف جديد', Column(children: [
       for (final row in rawRows) Builder(builder: (_) {
         final x = row.data(); final qty = (x['quantity'] as num? ?? 0).toDouble();
         return ListTile(contentPadding: EdgeInsets.zero,
