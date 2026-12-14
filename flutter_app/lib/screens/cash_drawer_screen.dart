@@ -71,6 +71,50 @@ class _CashDrawerScreenState extends State<CashDrawerScreen>{
     StreamBuilder(stream:col.where('restaurantId',isEqualTo:widget.user.restaurantId).where('cashierId',isEqualTo:widget.user.uid).where('type',isEqualTo:'shift_close').orderBy('createdAt',descending:true).limit(10).snapshots(),builder:(c,s)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('سجلات الإغلاق السابقة',style:Theme.of(context).textTheme.titleMedium),
       ...(s.data?.docs??[]).map((d){final x=d.data();return ListTile(title:Text('المتوقع: ${x['expectedAmount']} • الفعلي: ${x['closeAmount']}'),subtitle:Text('العجز/الزيادة: ${x['shortage']}'));})
-    ]))
+    ])),
+    if(widget.user.role==AppRole.supervisor) ...[
+      const SizedBox(height:24),
+      Text('متابعة درج جميع الكاشيرين',style:Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height:8),
+      StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+        stream:col.where('restaurantId',isEqualTo:widget.user.restaurantId).limit(150).snapshots(),
+        builder:(context,s){
+          if(s.hasError)return Text('تعذر تحميل سجلات الدرج: ${s.error}');
+          if(!s.hasData)return const Center(child:CircularProgressIndicator());
+          final docs=[...s.data!.docs];
+          docs.sort((a,b){
+            final ta=(a.data()['createdAt'] as Timestamp?)?.millisecondsSinceEpoch??0;
+            final tb=(b.data()['createdAt'] as Timestamp?)?.millisecondsSinceEpoch??0;
+            return tb.compareTo(ta);
+          });
+          if(docs.isEmpty)return const Text('لا توجد حركات درج مسجلة لهذا المطعم.');
+          return Column(children:docs.map((d){
+            final x=d.data();
+            final type=(x['type']??'').toString();
+            final cashier=(x['cashierId']??'غير محدد').toString();
+            final title=switch(type){
+              'shift_open'=>'فتح شيفت • ${x['closed']==true?'مغلق':'مفتوح'}',
+              'shift_close'=>'إغلاق شيفت',
+              'cash_reversal'=>'مرتجع نقدي',
+              'card_reversal'=>'عكس عملية شبكة',
+              'sale'=>'مبيعات نقدية',
+              'cash_sale'=>'مبيعات نقدية',
+              _=>'حركة درج • $type',
+            };
+            final detail=switch(type){
+              'shift_open'=>'بداية الشيفت: ${x['openAmount']??0} • الكاشير: $cashier',
+              'shift_close'=>'المتوقع: ${x['expectedAmount']??0} • الفعلي: ${x['closeAmount']??0} • العجز/الزيادة: ${x['shortage']??0} • الكاشير: $cashier',
+              _=>'المبلغ: ${x['amount']??0} • الكاشير: $cashier',
+            };
+            return Card(child:ListTile(
+              leading:Icon(type=='shift_open'?Icons.lock_open:type=='shift_close'?Icons.lock:Icons.receipt_long),
+              title:Text(title),
+              subtitle:Text(detail),
+              isThreeLine:true,
+            ));
+          }).toList());
+        },
+      ),
+    ],
   ])));
 }
