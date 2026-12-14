@@ -76,7 +76,7 @@ class _CashierState extends State<CashierScreen>{
   },icon:const Icon(Icons.check),label:Text(busy?'جارٍ الحفظ...':'إتمام الطلب • ${total.toStringAsFixed(2)}'))),
   const Divider(),
   const Padding(padding:EdgeInsets.all(8),child:Align(alignment:Alignment.centerRight,child:Text('حالة طلبات الكاشير'))),
-  SizedBox(height:150,child:StreamBuilder(stream:service.cashierOrders(),builder:(c,s){
+  SizedBox(height:150,child:StreamBuilder(stream:widget.user.role==AppRole.supervisor?service.restaurantOrders():service.cashierOrders(),builder:(c,s){
    if(s.hasError)return Text('تعذر تحميل الطلبات: ${s.error}');
    return ListView(children:(s.data?.docs??[]).map((d)=>ListTile(title:Text('طلب #${d.id.substring(0,6)}'),subtitle:Text('${d.data()['status']} • '+(d.data()['items'] as List).map((e)=>'${e['name']} × ${e['quantity']}').join('، ')),trailing:d.data()['status']=='cancelled'?const Text('ملغاة'):TextButton(onPressed:()=>cancel(d.id),child:const Text('إلغاء فاتورة')))).toList());
   }))
