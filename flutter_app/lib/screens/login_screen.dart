@@ -74,6 +74,16 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 20),
               FilledButton(onPressed: busy ? null : submit, style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 15), backgroundColor: const Color(0xffb8860b)),
                 child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('تسجيل الدخول')),
+              const SizedBox(height: 28),
+              const Text(
+                'تطوير وبرمجة م/ صلاح العلياني',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Color(0xffb8860b),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ]),
           ),
         ),
