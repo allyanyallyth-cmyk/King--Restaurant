@@ -1,0 +1,6 @@
+{
+  "firestore": {
+    "rules": "flutter_app/firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}
