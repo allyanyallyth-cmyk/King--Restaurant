@@ -72,6 +72,16 @@ GitHub Actions builds a debug APK. Firebase config is deliberately stored as a G
 - `cancelled_orders`: cancellation reason/audit.
 - `cash_drawer`: cash/card ledger, shift opening and closing audit.
 - `attendance`: check-in/out.
+- `raw_inventory`: daily opening stock, incoming quantities, kitchen withdrawals and current balance.
+- `daily_cooking`: approved cooking batches, cooked dish quantities and raw material pending in the kitchen.
+- `daily_closing`: prepared, sold, waste, actual remaining and variance per cooked dish.
+- `daily_reports`: daily manager submission timestamp and immutable day-lock state.
+
+## Daily reports module
+
+The **تقارير مطعمي Reports** module is available from the report icon in the AppBar of the existing role screens. It preserves the cashier, cash drawer and attendance workflows, while linking the existing inventory and kitchen roles to the new daily raw-stock and cooking screens. Supervisors and managers can access all four tabs: raw inventory, morning cooking, end-of-day closing and the final daily report. The module uses the same `restaurantId` and daily date key across phones. Number fields normalize Arabic and Persian numerals to English digits.
+
+Before using it, publish the updated `firestore.rules` file. The daily module reads and writes `raw_inventory`, `daily_cooking`, `daily_closing` and `daily_reports`; all are scoped by `restaurantId`. Daily inventory snapshots are stored with the `date` field so a new business day does not mix its opening balance with the previous day's report. The PDF export loads the Noto Naskh Arabic font when creating the document, so first-time PDF export requires an internet connection.
 
 ## Important production boundaries
 
