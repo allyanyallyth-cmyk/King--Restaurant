@@ -5,7 +5,7 @@ service cloud.firestore {
   function profile(){ return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
   function role(r){ return signedIn() && profile().role == r; }
   function sameRestaurant(data){ return signedIn() && data.restaurantId == profile().restaurantId; }
-  function staff(){ return role('supervisor') || role('manager'); }
+  function staff(){ return role('supervisor'); }
 
   match /users/{uid} {
    allow read: if signedIn() && (request.auth.uid == uid || (staff() && resource.data.restaurantId == profile().restaurantId));
@@ -16,13 +16,13 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /menu/{id} {
-   allow read: if signedIn() && profile().role != 'kitchen' && sameRestaurant(resource.data);
+   allow read: if sameRestaurant(resource.data) && (staff() || role('cashier'));
    allow create: if staff() && sameRestaurant(request.resource.data);
    allow update: if staff() && sameRestaurant(resource.data) && sameRestaurant(request.resource.data);
    allow delete: if staff() && sameRestaurant(resource.data);
   }
   match /orders/{id} {
-   allow read: if signedIn() && sameRestaurant(resource.data) && profile().role != 'kitchen';
+   allow read: if sameRestaurant(resource.data) && (staff() || (role('cashier') && resource.data.cashierId == request.auth.uid));
    allow create: if role('cashier') && sameRestaurant(request.resource.data) && request.resource.data.cashierId == request.auth.uid && request.resource.data.status == 'new';
    allow update: if signedIn() && sameRestaurant(resource.data) && (
      (role('kitchen') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','readyAt']) && request.resource.data.status == 'ready')
@@ -43,7 +43,7 @@ service cloud.firestore {
    allow update, delete: if false;
   }
   match /inventory/{id} {
-   allow read: if signedIn() && sameRestaurant(resource.data);
+   allow read: if sameRestaurant(resource.data) && (staff() || role('inventory') || role('cashier'));
    allow create: if role('inventory') && sameRestaurant(request.resource.data);
    allow update: if sameRestaurant(resource.data) && (
      (role('inventory') && sameRestaurant(request.resource.data))
@@ -53,7 +53,7 @@ service cloud.firestore {
    allow delete: if role('manager') && sameRestaurant(resource.data);
   }
   match /inventory_movements/{id} {
-   allow read: if staff() && sameRestaurant(resource.data);
+   allow read: if staff() && sameRestaurant(resource.data) || (role('inventory') && sameRestaurant(resource.data));
    allow create: if sameRestaurant(request.resource.data) && (
      (role('inventory') && request.resource.data.type == 'receipt' && request.resource.data.createdBy == request.auth.uid)
      || (role('cashier') && request.resource.data.type == 'sale_consumption' && request.resource.data.createdBy == request.auth.uid && request.resource.data.quantity is number && request.resource.data.quantity <= 0));
@@ -95,14 +95,14 @@ service cloud.firestore {
      && dayOpen(resource.data) && resource.data.consumed == 0;
   }
   match /daily_cooking/{id} {
-   allow read: if signedIn() && sameRestaurant(resource.data);
+   allow read: if sameRestaurant(resource.data) && (staff() || role('kitchen') || role('inventory'));
    allow create: if (role('kitchen') || staff()) && sameRestaurant(request.resource.data) && dayOpen(request.resource.data);
    allow update: if staff() && sameRestaurant(resource.data) && dayOpen(resource.data)
      && sameRestaurant(request.resource.data);
    allow delete: if false;
   }
   match /daily_closing/{id} {
-   allow read: if signedIn() && sameRestaurant(resource.data);
+   allow read: if sameRestaurant(resource.data) && (staff() || role('kitchen') || role('inventory'));
    allow create: if (role('kitchen') || staff()) && sameRestaurant(request.resource.data) && dayOpen(request.resource.data);
    allow update: if sameRestaurant(resource.data) && dayOpen(resource.data) && (
      (staff() && sameRestaurant(request.resource.data))
@@ -113,8 +113,8 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /daily_reports/{id} {
-   allow get: if signedIn() && (!exists(/databases/$(database)/documents/daily_reports/$(id)) || sameRestaurant(resource.data));
-   allow list: if signedIn() && sameRestaurant(resource.data);
+   allow get: if signedIn() && (!exists(/databases/$(database)/documents/daily_reports/$(id)) || (sameRestaurant(resource.data) && profile().role in ['inventory','kitchen','supervisor']));
+   allow list: if sameRestaurant(resource.data) && (staff() || role('inventory') || role('kitchen'));
    allow create: if staff() && sameRestaurant(request.resource.data) && request.resource.data.isLocked == true;
    allow update: if staff() && sameRestaurant(resource.data) && sameRestaurant(request.resource.data)
      && resource.data.isLocked != true && request.resource.data.isLocked == true;
