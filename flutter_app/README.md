@@ -99,7 +99,7 @@ The supervisor role now has a dedicated navigation drawer covering the superviso
 3. From repository root run:
    ```bash
    npm --prefix functions install
-   firebase deploy --only functions,firestore:rules --project restaurants-d6b4e
+   firebase deploy --only functions,firestore:rules,firestore:indexes --project restaurants-d6b4e
    ```
 4. Rebuild and install the Flutter APK after the workflow completes.
 
