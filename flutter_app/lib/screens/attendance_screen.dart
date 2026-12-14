@@ -12,7 +12,9 @@ class AttendanceScreen extends StatefulWidget {
 class _AttendanceScreenState extends State<AttendanceScreen> {
   bool busy = false;
   CollectionReference<Map<String,dynamic>> get records => FirebaseFirestore.instance.collection('attendance');
-  Query<Map<String,dynamic>> get myRecords => records.where('restaurantId',isEqualTo:widget.user.restaurantId).where('userId',isEqualTo:widget.user.uid).orderBy('checkIn',descending:true).limit(20);
+  Query<Map<String,dynamic>> get myRecords => widget.user.role==AppRole.supervisor
+      ? records.where('restaurantId',isEqualTo:widget.user.restaurantId).orderBy('checkIn',descending:true).limit(100)
+      : records.where('restaurantId',isEqualTo:widget.user.restaurantId).where('userId',isEqualTo:widget.user.uid).orderBy('checkIn',descending:true).limit(20);
 
   Future<void> punch(bool checkIn) async {
     if (busy) return;
@@ -48,7 +50,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         if(!s.hasData)return const Center(child:CircularProgressIndicator());
         return ListView(children:s.data!.docs.map((d){
           final x=d.data(); final a=(x['checkIn'] as Timestamp?)?.toDate(); final b=(x['checkOut'] as Timestamp?)?.toDate();
-          return ListTile(leading:const Icon(Icons.event_available),title:Text(a==null?'—':TimeOfDay.fromDateTime(a).format(context)),subtitle:Text('الخروج: ${b==null?'لم يسجل':TimeOfDay.fromDateTime(b).format(context)} • التأخير: ${x['delayMinutes']??0} دقيقة'));
+          return ListTile(leading:const Icon(Icons.event_available),title:Text('${widget.user.role==AppRole.supervisor?'${x['employeeName']??x['userId']} • ':''}${a==null?'—':TimeOfDay.fromDateTime(a).format(context)}'),subtitle:Text('الخروج: ${b==null?'لم يسجل':TimeOfDay.fromDateTime(b).format(context)} • التأخير: ${x['delayMinutes']??0} دقيقة'));
         }).toList());
       }))
     ])
