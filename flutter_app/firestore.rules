@@ -34,14 +34,15 @@ service cloud.firestore {
    allow read: if signedIn() && sameRestaurant(resource.data) && (profile().role in ['kitchen','supervisor'] || (role('cashier') && resource.data.cashierId == request.auth.uid));
    allow create: if (role('cashier') || staff()) && sameRestaurant(request.resource.data);
    allow update: if sameRestaurant(resource.data) && (
-     (staff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','readyAt']) && request.resource.data.status == 'ready')
+     (staff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','readyAt']) && request.resource.data.status in ['ready','cancelled'])
      || (role('kitchen') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','readyAt']) && request.resource.data.status == 'ready')
      || (role('cashier') && resource.data.cashierId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'cancelled'));
    allow delete: if false;
   }
   match /cancelled_orders/{id} {
    allow read: if staff() && sameRestaurant(resource.data);
-   allow create: if role('cashier') && sameRestaurant(request.resource.data) && request.resource.data.cancelledBy == request.auth.uid;
+   allow create: if (role('cashier') && sameRestaurant(request.resource.data) && request.resource.data.cancelledBy == request.auth.uid)
+     || (staff() && sameRestaurant(request.resource.data) && request.resource.data.cancelledBy == request.auth.uid);
    allow update, delete: if false;
   }
   match /inventory/{id} {
