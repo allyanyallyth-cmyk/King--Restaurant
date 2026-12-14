@@ -76,7 +76,7 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
   Future<void> refreshData() async {
     try {
       final result = await Future.wait([
-        collection('raw_inventory').where('restaurantId', isEqualTo: restaurantId).get(),
+        collection('raw_inventory').where('restaurantId', isEqualTo: restaurantId).where('date', isEqualTo: day).get(),
         collection('daily_cooking').where('restaurantId', isEqualTo: restaurantId).where('date', isEqualTo: day).get(),
         collection('daily_closing').where('restaurantId', isEqualTo: restaurantId).where('date', isEqualTo: day).get(),
         collection('daily_reports').doc(restaurantId + '_' + day).get(),
