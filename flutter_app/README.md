@@ -90,6 +90,8 @@ The login screen provides four selectable sections: supervisor, inventory, kitch
 
 Only a `supervisor` sees the separate **إدارة المستخدمين** screen. It creates staff accounts, assigns one of the four roles, and can reset an employee password. Passwords are never stored in Firestore. These operations use trusted Firebase Cloud Functions with the Admin SDK; every request verifies the caller's supervisor role and restaurant scope. The Firestore rules also restrict employee data and operational collections by role; the supervisor is the only elevated role.
 
+The supervisor role now has a dedicated navigation drawer covering the supervisor dashboard, cashier, kitchen, daily raw-stock and cooking workflow, daily reports, attendance, cash drawer, and user management. Supervisor access is also granted in Firestore for the corresponding operational actions (order creation/updates, kitchen tickets, stock receipts, cash-drawer entries, and attendance administration), while non-supervisor employee roles remain restricted to their assigned workflows.
+
 ### One-time deployment required for account management
 
 1. Install Firebase CLI and authenticate with an account that can deploy functions to project `restaurants-d6b4e`.
