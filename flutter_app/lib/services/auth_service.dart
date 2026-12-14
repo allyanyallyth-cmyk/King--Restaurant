@@ -9,6 +9,15 @@ class AuthService {
   final _db = FirebaseFirestore.instance;
   Stream<User?> get authState => _auth.authStateChanges();
 
+  String _emailForLogin(String value) {
+    final login = value.trim().toLowerCase();
+    if (login.contains('@')) return login;
+    if (!RegExp(r'^[a-z0-9._-]{3,24}$').hasMatch(login)) {
+      throw const FormatException('اسم المستخدم من 3 إلى 24 حرفاً إنجليزياً أو رقماً.');
+    }
+    return '$login@users.kingrestaurant.app';
+  }
+
   Future<AppUser> loadProfile(String uid) async {
     final doc = await _db.collection('users').doc(uid).get();
     if (!doc.exists || doc.data() == null) throw StateError('حساب المستخدم غير مسجل في users.');
@@ -17,8 +26,21 @@ class AuthService {
     return profile;
   }
 
-  Future<void> signIn(String email, String password) async {
-    await _auth.signInWithEmailAndPassword(email: email.trim(), password: password);
+  Future<void> signIn(String usernameOrEmail, String password, AppRole selectedRole) async {
+    final credential = await _auth.signInWithEmailAndPassword(
+      email: _emailForLogin(usernameOrEmail), password: password,
+    );
+    try {
+      final profile = await loadProfile(credential.user!.uid);
+      if (profile.role != selectedRole) {
+        await _auth.signOut();
+        throw StateError('نوع الحساب لا يطابق الصلاحية المسجلة. اختر القسم الصحيح.');
+      }
+    } catch (_) {
+      if (_auth.currentUser != null) await _auth.signOut();
+      rethrow;
+    }
   }
+
   Future<void> signOut() => _auth.signOut();
 }
