@@ -112,7 +112,8 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /daily_reports/{id} {
-   allow read: if signedIn() && sameRestaurant(resource.data);
+   allow get: if signedIn() && (!exists(/databases/$(database)/documents/daily_reports/$(id)) || sameRestaurant(resource.data));
+   allow list: if signedIn() && sameRestaurant(resource.data);
    allow create: if staff() && sameRestaurant(request.resource.data) && request.resource.data.isLocked == true;
    allow update: if staff() && sameRestaurant(resource.data) && sameRestaurant(request.resource.data)
      && resource.data.isLocked != true && request.resource.data.isLocked == true;
