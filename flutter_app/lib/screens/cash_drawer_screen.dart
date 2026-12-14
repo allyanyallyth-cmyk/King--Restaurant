@@ -56,6 +56,53 @@ class _CashDrawerScreenState extends State<CashDrawerScreen>{
     }catch(e){msg(e.toString());}
     finally{if(mounted)setState(()=>busy=false);}
   }
+  Future<void> closeEmployeeShift(QueryDocumentSnapshot<Map<String,dynamic>> shift) async {
+    if(widget.user.role!=AppRole.supervisor)return;
+    final data=shift.data();
+    if(data['closed']==true){msg('هذا الشيفت مغلق بالفعل.');return;}
+    final controller=TextEditingController();
+    final actual=await showDialog<double>(context:context,builder:(context)=>AlertDialog(
+      title:const Text('إغلاق شيفت موظف'),
+      content:TextField(controller:controller,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'المبلغ الفعلي في الدرج')),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(context),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(context,double.tryParse(controller.text.trim())),child:const Text('تأكيد الإغلاق')),
+      ],
+    ));
+    controller.dispose();
+    if(actual==null||actual<0)return;
+    setState(()=>busy=true);
+    try{
+      final cashierId=(data['cashierId']??'').toString();
+      final startedAt=data['createdAt'] as Timestamp?;
+      if(cashierId.isEmpty||startedAt==null)throw StateError('بيانات الشيفت غير مكتملة.');
+      final sales=await col.where('restaurantId',isEqualTo:widget.user.restaurantId)
+        .where('cashierId',isEqualTo:cashierId)
+        .where('type',whereIn:['sale','cash_sale','cash_reversal'])
+        .where('createdAt',isGreaterThanOrEqualTo:startedAt).get();
+      final total=sales.docs.fold<double>(0,(v,d)=>v+((d.data()['amount'] as num?)?.toDouble()??0));
+      final startAmount=(data['openAmount'] as num?)?.toDouble()??0;
+      final expectedAmount=startAmount+total;
+      final closeRef=col.doc('${shift.id}_close');
+      await FirebaseFirestore.instance.runTransaction((tx)async{
+        final current=await tx.get(shift.reference);
+        final previousClose=await tx.get(closeRef);
+        if(!current.exists||current.data()?['closed']==true||previousClose.exists){
+          throw StateError('تم إغلاق هذا الشيفت مسبقاً.');
+        }
+        tx.update(shift.reference,{'closed':true,'closedAt':FieldValue.serverTimestamp(),'closedBy':widget.user.uid});
+        tx.set(closeRef,{
+          'restaurantId':widget.user.restaurantId,'type':'shift_close','shiftId':shift.id,
+          'cashierId':cashierId,'closedBy':widget.user.uid,'openAmount':startAmount,
+          'salesTotal':total,'expectedAmount':expectedAmount,'closeAmount':actual,
+          'shortage':expectedAmount-actual,'createdAt':FieldValue.serverTimestamp(),
+        });
+      });
+      msg('تم إغلاق شيفت الموظف وحفظ نتيجة الدرج.');
+    }catch(e){msg(e.toString());}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+
   void msg(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   @override void initState(){super.initState();refreshShift();}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('درج الكاشير'),actions:[IconButton(onPressed:()=>AuthService.instance.signOut(),icon:const Icon(Icons.logout))]),body:Padding(padding:const EdgeInsets.all(16),child:ListView(children:[
@@ -111,6 +158,9 @@ class _CashDrawerScreenState extends State<CashDrawerScreen>{
               title:Text(title),
               subtitle:Text(detail),
               isThreeLine:true,
+              trailing:type=='shift_open'&&x['closed']!=true
+                ? TextButton(onPressed:busy?null:()=>closeEmployeeShift(d),child:const Text('إغلاق الشيفت'))
+                : null,
             ));
           }).toList());
         },
