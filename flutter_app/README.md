@@ -91,3 +91,8 @@ Before using it, publish the updated Firestore rules and composite indexes. From
 - Cancellation records a financial reversal but does not automatically restore ingredients because food may already have been prepared.
 - Composite queries may prompt Firebase to create indexes. Follow the index link shown in the app/log.
 - Existing Capacitor phones use Realtime Database and are not automatically synchronized with this Firestore schema.
+
+
+### Integrated daily stock workflow
+
+The inventory role opens the integrated daily reports screen. Raw stock balances, receipts, kitchen cooking consumption, closing counts, and the daily report are managed in the same dated Firestore workflow. The legacy `inventory` collection remains in place for cashier recipe deductions during migration; it is not automatically reconciled with `raw_inventory`. Do not remove the legacy collection until recipe deduction migration and reconciliation are implemented and verified.
