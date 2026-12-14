@@ -73,5 +73,50 @@ service cloud.firestore {
      && resource.data.checkOut == null && request.resource.data.checkOut is timestamp;
    allow delete: if false;
   }
+
+  function dayOpen(data){
+   return !exists(/databases/$(database)/documents/daily_reports/$(data.restaurantId + '_' + data.date))
+     || get(/databases/$(database)/documents/daily_reports/$(data.restaurantId + '_' + data.date)).data.isLocked != true;
+  }
+  match /raw_inventory/{id} {
+   allow read: if signedIn() && sameRestaurant(resource.data)
+     && profile().role in ['inventory','kitchen','supervisor','manager'];
+   allow create: if (role('inventory') || staff()) && sameRestaurant(request.resource.data) && dayOpen(request.resource.data);
+   allow update: if sameRestaurant(resource.data) && dayOpen(resource.data) && (
+     ((role('inventory') || staff()) && sameRestaurant(request.resource.data))
+     || (role('kitchen')
+       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity','consumed','lastUpdated'])
+       && request.resource.data.quantity is number
+       && request.resource.data.quantity >= 0
+       && request.resource.data.quantity <= resource.data.quantity
+       && request.resource.data.consumed >= resource.data.consumed)
+   );
+   allow delete: if false;
+  }
+  match /daily_cooking/{id} {
+   allow read: if signedIn() && sameRestaurant(resource.data);
+   allow create: if (role('kitchen') || staff()) && sameRestaurant(request.resource.data) && dayOpen(request.resource.data);
+   allow update: if staff() && sameRestaurant(resource.data) && dayOpen(resource.data)
+     && sameRestaurant(request.resource.data);
+   allow delete: if false;
+  }
+  match /daily_closing/{id} {
+   allow read: if signedIn() && sameRestaurant(resource.data);
+   allow create: if (role('kitchen') || staff()) && sameRestaurant(request.resource.data) && dayOpen(request.resource.data);
+   allow update: if sameRestaurant(resource.data) && dayOpen(resource.data) && (
+     (staff() && sameRestaurant(request.resource.data))
+     || (role('kitchen')
+       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['prepared','actualRemaining','expectedRemaining','difference','updatedAt'])
+       && request.resource.data.prepared >= resource.data.prepared)
+   );
+   allow delete: if false;
+  }
+  match /daily_reports/{id} {
+   allow read: if signedIn() && sameRestaurant(resource.data);
+   allow create: if staff() && sameRestaurant(request.resource.data) && request.resource.data.isLocked == true;
+   allow update: if staff() && sameRestaurant(resource.data) && sameRestaurant(request.resource.data)
+     && resource.data.isLocked != true && request.resource.data.isLocked == true;
+   allow delete: if false;
+  }
  }
 }
