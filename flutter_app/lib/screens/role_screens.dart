@@ -6,6 +6,7 @@ import '../services/restaurant_service.dart';
 import 'attendance_screen.dart';
 import 'cash_drawer_screen.dart';
 import 'daily_reports_screen.dart';
+import 'user_management_screen.dart';
 
 class BasePage extends StatelessWidget {
  const BasePage({super.key,required this.user,required this.title,required this.child});
@@ -14,6 +15,7 @@ class BasePage extends StatelessWidget {
   appBar:AppBar(title:Text(title),actions:[
    if(user.role!=AppRole.cashier) IconButton(tooltip:'تقارير اليوم',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DailyReportsScreen(user:user,initialTab:user.role==AppRole.manager||user.role==AppRole.supervisor?3:user.role==AppRole.kitchen?1:0))),icon:const Icon(Icons.assessment_outlined)),
 
+   if(user.role==AppRole.supervisor) IconButton(tooltip:'إدارة المستخدمين',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>UserManagementScreen(user:user))),icon:const Icon(Icons.manage_accounts)),
    IconButton(tooltip:'الحضور والانصراف',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AttendanceScreen(user:user))),icon:const Icon(Icons.event_available)),
    if(user.role==AppRole.cashier)IconButton(tooltip:'درج الكاشير',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CashDrawerScreen(user:user))),icon:const Icon(Icons.point_of_sale)),
    IconButton(onPressed:()=>AuthService.instance.signOut(),icon:const Icon(Icons.logout))
