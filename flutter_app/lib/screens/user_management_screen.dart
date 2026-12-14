@@ -74,7 +74,7 @@ class UserManagementScreen extends StatelessWidget {
                       style: TextStyle(fontFamily: 'monospace'),
                     ),
                     const SizedBox(height: 8),
-                    Text('معرّف مطعمك الحالي: \${user.restaurantId}',
+                    Text('معرّف مطعمك الحالي: ' + user.restaurantId,
                       style: const TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 8),
                     const Text(
@@ -101,7 +101,7 @@ class UserManagementScreen extends StatelessWidget {
               stream: users,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return Text('تعذر تحميل المستخدمين: \${snapshot.error}');
+                  return Text('تعذر تحميل المستخدمين: ' + snapshot.error.toString());
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -127,7 +127,7 @@ class UserManagementScreen extends StatelessWidget {
                               : Icons.person),
                         ),
                         title: Text(displayName),
-                        subtitle: Text('\$roleLabel • \${data['phone'] ?? 'بدون هاتف'}'),
+                        subtitle: Text(roleLabel + ' • ' + (data['phone'] ?? 'بدون هاتف').toString()),
                       ),
                     );
                   }).toList(),
