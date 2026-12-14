@@ -287,12 +287,24 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
 
   Future<void> sendReport() => execute(() async {
     if (cookingRows.isEmpty) throw StateError('اعتمد دفعة طبخ واحدة على الأقل قبل الإرسال.');
+    final closingBatch = db.batch();
     for (final row in closingRows) {
       final x = row.data();
-      if ((x['sold'] as num? ?? 0) + (x['waste'] as num? ?? 0) > (x['prepared'] as num? ?? 0)) {
-        throw StateError('يوجد صنف تجاوز فيه البيع والهدر الكمية المجهزة.');
+      final prepared = (x['prepared'] as num? ?? 0).toDouble();
+      final sold = number(soldInputs[row.id]?.text);
+      final waste = number(wasteInputs[row.id]?.text);
+      final actual = number(actualInputs[row.id]?.text);
+      if (sold + waste > prepared) {
+        throw StateError('يوجد صنف تجاوز فيه البيع والهدر الكمية المجهزة: ' + x['itemName'].toString());
       }
+      final expected = prepared - sold - waste;
+      closingBatch.update(row.reference, {
+        'sold': sold, 'waste': waste, 'actualRemaining': actual,
+        'expectedRemaining': expected, 'difference': expected - actual,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     }
+    if (closingRows.isNotEmpty) await closingBatch.commit();
     final t = TimeOfDay.now();
     final formatted = (t.hourOfPeriod == 0 ? 12 : t.hourOfPeriod).toString() + ':' +
         t.minute.toString().padLeft(2, '0') + (t.period == DayPeriod.am ? ' ص' : ' م');
