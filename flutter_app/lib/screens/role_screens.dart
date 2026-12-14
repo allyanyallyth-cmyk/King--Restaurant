@@ -20,6 +20,7 @@ class BasePage extends StatelessWidget {
    if(user.role==AppRole.cashier)IconButton(tooltip:'درج الكاشير',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CashDrawerScreen(user:user))),icon:const Icon(Icons.point_of_sale)),
    IconButton(onPressed:()=>AuthService.instance.signOut(),icon:const Icon(Icons.logout))
   ]),
+  // Supervisors can navigate across all operational modules without changing the employee's role.
   drawer: user.role==AppRole.supervisor ? Drawer(
    child:SafeArea(child:ListView(padding:EdgeInsets.zero,children:[
     DrawerHeader(decoration:const BoxDecoration(color:Color(0xff183c32)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.end,children:[
