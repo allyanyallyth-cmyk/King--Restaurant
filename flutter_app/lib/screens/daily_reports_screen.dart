@@ -87,11 +87,22 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
         collection('daily_closing').where('restaurantId', isEqualTo: restaurantId).where('date', isEqualTo: day).get(),
         collection('daily_reports').doc(restaurantId + '_' + day).get(),
         collection('daily_invoices').where('restaurantId', isEqualTo: restaurantId).get(),
-        collection('customer_complaints').where('restaurantId', isEqualTo: restaurantId).get(),
-        collection('attendance').where('restaurantId', isEqualTo: restaurantId).get(),
         collection('daily_sales').doc(restaurantId + '_' + day).get(),
       ]);
       if (!mounted) return;
+      var loadedComplaints = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+      var loadedAttendance = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+      if (widget.user.role == AppRole.supervisor) {
+        final adminRecords = await Future.wait([
+          collection('customer_complaints').where('restaurantId', isEqualTo: restaurantId).get(),
+          collection('attendance').where('restaurantId', isEqualTo: restaurantId).get(),
+        ]);
+        loadedComplaints = (adminRecords[0] as QuerySnapshot<Map<String, dynamic>>).docs.where((d) => d.data()['date'] == day).toList();
+        loadedAttendance = (adminRecords[1] as QuerySnapshot<Map<String, dynamic>>).docs.where((d) {
+          final checkIn = (d.data()['checkIn'] as Timestamp?)?.toDate();
+          return checkIn != null && checkIn.year == today.year && checkIn.month == today.month && checkIn.day == today.day;
+        }).toList();
+      }
       setState(() {
         rawRows = (result[0] as QuerySnapshot<Map<String, dynamic>>).docs;
         for (final row in rawRows) {
@@ -102,13 +113,9 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
         closingRows = (result[2] as QuerySnapshot<Map<String, dynamic>>).docs;
         final report = (result[3] as DocumentSnapshot<Map<String, dynamic>>).data();
         invoiceRows = (result[4] as QuerySnapshot<Map<String, dynamic>>).docs.where((d) => d.data()['date'] == day).toList();
-        complaintRows = (result[5] as QuerySnapshot<Map<String, dynamic>>).docs.where((d) => d.data()['date'] == day).toList();
-        final attendanceDocs = (result[6] as QuerySnapshot<Map<String, dynamic>>).docs;
-        attendanceRows = attendanceDocs.where((d) {
-          final checkIn = (d.data()['checkIn'] as Timestamp?)?.toDate();
-          return checkIn != null && checkIn.year == today.year && checkIn.month == today.month && checkIn.day == today.day;
-        }).toList();
-        salesData = (result[7] as DocumentSnapshot<Map<String, dynamic>>).data() ?? {};
+        salesData = (result[5] as DocumentSnapshot<Map<String, dynamic>>).data() ?? {};
+        complaintRows = loadedComplaints;
+        attendanceRows = loadedAttendance;
         locked = report?['isLocked'] == true;
         sentTime = report?['sentTimeFormatted'] as String?;
         if (selectedRaw == null || !rawRows.any((r) => r.id == selectedRaw)) {
