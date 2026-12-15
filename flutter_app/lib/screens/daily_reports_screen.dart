@@ -97,8 +97,8 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
           collection('customer_complaints').where('restaurantId', isEqualTo: restaurantId).get(),
           collection('attendance').where('restaurantId', isEqualTo: restaurantId).get(),
         ]);
-        loadedComplaints = (adminRecords[0] as QuerySnapshot<Map<String, dynamic>>).docs.where((d) => d.data()['date'] == day).toList();
-        loadedAttendance = (adminRecords[1] as QuerySnapshot<Map<String, dynamic>>).docs.where((d) {
+        loadedComplaints = adminRecords[0].docs.where((d) => d.data()['date'] == day).toList();
+        loadedAttendance = adminRecords[1].docs.where((d) {
           final checkIn = (d.data()['checkIn'] as Timestamp?)?.toDate();
           return checkIn != null && checkIn.year == today.year && checkIn.month == today.month && checkIn.day == today.day;
         }).toList();
