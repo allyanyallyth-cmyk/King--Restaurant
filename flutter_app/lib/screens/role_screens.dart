@@ -197,7 +197,7 @@ Widget _action(BuildContext context,String title,String subtitle,IconData icon,W
    Icon(icon,size:27,color:Theme.of(context).colorScheme.primary),const SizedBox(height:7),
    Text(title,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:15)),
    Text(subtitle,maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall),
-  ])),
+  ]))),
  );
 class SupervisorDashboard extends StatelessWidget {const SupervisorDashboard({super.key,required this.user});final AppUser user;
  @override Widget build(BuildContext context){final db=FirebaseFirestore.instance;final rid=user.restaurantId;
