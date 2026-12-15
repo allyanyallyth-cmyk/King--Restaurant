@@ -5,8 +5,8 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/app_user.dart';
 
-const Color _green = Color(0xff1A3C2A);
-const Color _gold = Color(0xffD4AF37);
+const Color _green = Color(0xff7B1E3A);
+const Color _gold = Color(0xffA64D68);
 const Color _soft = Color(0xffF5F7F5);
 
 class DailyReportsScreen extends StatefulWidget {
@@ -444,7 +444,7 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
         Expanded(child: busy ? const Center(child: CircularProgressIndicator()) : _page(safeTab)),
       ]),
       bottomNavigationBar: NavigationBar(
-        backgroundColor: _green, indicatorColor: _gold.withOpacity(.2),
+        backgroundColor: const Color(0xff64182F), indicatorColor: _gold.withOpacity(.25),
         selectedIndex: pages.indexOf(safeTab),
         onDestinationSelected: (i) => setState(() => tab = pages[i]),
         destinations: [
