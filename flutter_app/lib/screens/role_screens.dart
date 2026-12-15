@@ -6,6 +6,7 @@ import '../services/restaurant_service.dart';
 import 'attendance_screen.dart';
 import 'cash_drawer_screen.dart';
 import 'daily_reports_screen.dart';
+import 'daily_operations_screen.dart';
 import 'user_management_screen.dart';
 
 class BasePage extends StatelessWidget {
@@ -14,31 +15,26 @@ class BasePage extends StatelessWidget {
 
  int get _selected => switch(title) {
   'لوحة المشرف' => 0,
-  'الكاشير' => 1,
-  'المطبخ' => 2,
-  'المخزون' => 3,
-  _ => 4,
+  'حضور العمال' => 1,
+  'المخزون' => 2,
+  'شكاوى الزبائن' => 3,
+  'المرتجع والضيافة' => 4,
+  'تقرير نهاية اليوم' => 5,
+  _ => 0,
  };
 
  void _go(BuildContext context,int index) {
   if(index==_selected)return;
-  Widget? page;
+  Widget page;
   switch(index) {
    case 0: page=SupervisorDashboard(user:user); break;
-   case 1: page=CashierScreen(user:user); break;
-   case 2: page=KitchenScreen(user:user); break;
-   case 3: page=InventoryScreen(user:user); break;
-   case 4:
-    showModalBottomSheet(context:context,showDragHandle:true,builder:(sheet)=>SafeArea(child:Wrap(children:[
-     ListTile(leading:const Icon(Icons.assessment_outlined),title:const Text('التقارير اليومية'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>DailyReportsScreen(user:user,initialTab:3)));}),
-     ListTile(leading:const Icon(Icons.event_available),title:const Text('الحضور والانصراف'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>AttendanceScreen(user:user)));}),
-     ListTile(leading:const Icon(Icons.account_balance_wallet),title:const Text('درج الكاشير'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>CashDrawerScreen(user:user)));}),
-     ListTile(leading:const Icon(Icons.manage_accounts),title:const Text('إدارة الموظفين'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>UserManagementScreen(user:user)));}),
-     ListTile(leading:const Icon(Icons.restaurant_menu),title:const Text('إدارة قائمة الطعام'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>MenuManagementScreen(user:user)));}),
-    ])));
-    return;
+   case 1: page=AttendanceScreen(user:user); break;
+   case 2: page=DailyReportsScreen(user:user,initialTab:0); break;
+   case 3: page=DailyOperationsScreen(user:user,complaints:true); break;
+   case 4: page=DailyOperationsScreen(user:user,complaints:false); break;
+   default: page=DailyReportsScreen(user:user,initialTab:3); break;
   }
-  if(page!=null)Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>page!));
+  Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>page));
  }
 
  @override Widget build(BuildContext context)=>Scaffold(
@@ -54,11 +50,12 @@ class BasePage extends StatelessWidget {
    selectedIndex:_selected,
    onDestinationSelected:(i)=>_go(context,i),
    destinations:const [
-    NavigationDestination(icon:Icon(Icons.dashboard_outlined),selectedIcon:Icon(Icons.dashboard),label:'الرئيسية'),
-    NavigationDestination(icon:Icon(Icons.point_of_sale_outlined),selectedIcon:Icon(Icons.point_of_sale),label:'الكاشير'),
-    NavigationDestination(icon:Icon(Icons.soup_kitchen_outlined),selectedIcon:Icon(Icons.soup_kitchen),label:'المطبخ'),
+    NavigationDestination(icon:Icon(Icons.dashboard_outlined),selectedIcon:Icon(Icons.dashboard),label:'لوحة التحكم'),
+    NavigationDestination(icon:Icon(Icons.event_available_outlined),selectedIcon:Icon(Icons.event_available),label:'حضور العمال'),
     NavigationDestination(icon:Icon(Icons.inventory_2_outlined),selectedIcon:Icon(Icons.inventory_2),label:'المخزون'),
-    NavigationDestination(icon:Icon(Icons.apps_outlined),selectedIcon:Icon(Icons.apps),label:'المزيد'),
+    NavigationDestination(icon:Icon(Icons.report_problem_outlined),selectedIcon:Icon(Icons.report_problem),label:'الشكاوى'),
+    NavigationDestination(icon:Icon(Icons.receipt_long_outlined),selectedIcon:Icon(Icons.receipt_long),label:'المرتجع والضيافة'),
+    NavigationDestination(icon:Icon(Icons.summarize_outlined),selectedIcon:Icon(Icons.summarize),label:'نهاية اليوم'),
    ],
   ):null,
  );
@@ -199,12 +196,74 @@ Widget _action(BuildContext context,String title,String subtitle,IconData icon,W
    Text(subtitle,maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall),
   ]))),
  );
+class SalesSummaryCard extends StatefulWidget {
+ const SalesSummaryCard({super.key,required this.user});
+ final AppUser user;
+ @override State<SalesSummaryCard> createState()=>_SalesSummaryCardState();
+}
+class _SalesSummaryCardState extends State<SalesSummaryCard> {
+ final cash=TextEditingController(),network=TextEditingController(),invoiceName=TextEditingController(),invoiceAmount=TextEditingController();
+ String invoiceType='مرتجع'; bool busy=false;
+ String get day {final d=DateTime.now();return '${d.year.toString().padLeft(4,'0')}-${d.month.toString().padLeft(2,'0')}-${d.day.toString().padLeft(2,'0')}';}
+ String normalize(String v)=>v.replaceAllMapped(RegExp('[٠-٩]'),(m)=>String.fromCharCode(m[0]!.codeUnitAt(0)-0x0660+48)).replaceAllMapped(RegExp('[۰-۹]'),(m)=>String.fromCharCode(m[0]!.codeUnitAt(0)-0x06f0+48)).replaceAll('٫','.').replaceAll('،','.').replaceAll(',','.');
+ double val(String v)=>double.tryParse(normalize(v))??0;
+ @override void dispose(){cash.dispose();network.dispose();invoiceName.dispose();invoiceAmount.dispose();super.dispose();}
+ Future<void> saveSales() async {
+  if(busy)return; final c=val(cash.text),n=val(network.text);
+  if(c<0||n<0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا يمكن إدخال مبيعات سالبة.')));return;}
+  setState(()=>busy=true);
+  try{await FirebaseFirestore.instance.collection('daily_sales').doc('${widget.user.restaurantId}_$day').set({'restaurantId':widget.user.restaurantId,'date':day,'cash':c,'network':n,'updatedAt':FieldValue.serverTimestamp(),'updatedBy':widget.user.uid},SetOptions(merge:true));}
+  catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر حفظ المبيعات: $e')));}
+  finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> addInvoice() async {
+  final n=invoiceName.text.trim(),a=val(invoiceAmount.text);
+  if(n.isEmpty||a<0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل رقم الفاتورة ومبلغاً صحيحاً.')));return;}
+  try{await FirebaseFirestore.instance.collection('daily_invoices').add({'restaurantId':widget.user.restaurantId,'date':day,'name':n,'type':invoiceType,'amount':a,'details':'فاتورة مسجلة من لوحة التحكم','createdBy':widget.user.uid,'createdAt':FieldValue.serverTimestamp()});invoiceName.clear();invoiceAmount.clear();}
+  catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('تعذر إضافة الفاتورة: $e')));}
+ }
+ @override Widget build(BuildContext context){
+  final db=FirebaseFirestore.instance;
+  return StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+   stream:db.collection('daily_sales').doc('${widget.user.restaurantId}_$day').snapshots(),
+   builder:(context,salesSnap){
+    final data=salesSnap.data?.data()??{};
+    if(cash.text.isEmpty&&data['cash']!=null)cash.text=data['cash'].toString();
+    if(network.text.isEmpty&&data['network']!=null)network.text=data['network'].toString();
+    return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+     stream:db.collection('daily_invoices').where('restaurantId',isEqualTo:widget.user.restaurantId).snapshots(),
+     builder:(context,invoiceSnap){
+      final invoices=(invoiceSnap.data?.docs??[]).where((d)=>d.data()['date']==day).toList();
+      final returns=invoices.where((d)=>d.data()['type']=='مرتجع').fold<double>(0,(v,d)=>v+((d.data()['amount'] as num?)?.toDouble()??0));
+      final c=val(cash.text.isEmpty?(data['cash']??0).toString():cash.text),n=val(network.text.isEmpty?(data['network']??0).toString():network.text);
+      final total=c+n+returns;
+      return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+       const Text('مبيعات اليوم',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+       Text(total.toStringAsFixed(2)+' ر.س',style:Theme.of(context).textTheme.headlineMedium),
+       Text('كاش: ${c.toStringAsFixed(2)} | شبكة: ${n.toStringAsFixed(2)} | مرتجع: ${returns.toStringAsFixed(2)}'),
+       const SizedBox(height:10),
+       Row(children:[Expanded(child:TextField(controller:cash,keyboardType:const TextInputType.numberWithOptions(decimal:true),textDirection:TextDirection.ltr,decoration:const InputDecoration(labelText:'الكاش'))),const SizedBox(width:8),Expanded(child:TextField(controller:network,keyboardType:const TextInputType.numberWithOptions(decimal:true),textDirection:TextDirection.ltr,decoration:const InputDecoration(labelText:'الشبكة')))]),
+       const SizedBox(height:8),FilledButton(onPressed:busy?null:saveSales,child:const Text('حفظ المبيعات')),
+       const Divider(height:22),
+       const Text('إضافة فاتورة',style:TextStyle(fontWeight:FontWeight.bold)),
+       TextField(controller:invoiceName,decoration:const InputDecoration(labelText:'اسم / رقم الفاتورة')),
+       const SizedBox(height:8),
+       DropdownButtonFormField<String>(value:invoiceType,decoration:const InputDecoration(labelText:'نوع الفاتورة'),items:const [DropdownMenuItem(value:'مرتجع',child:Text('مرتجع')),DropdownMenuItem(value:'ملغية',child:Text('ملغية')),DropdownMenuItem(value:'ضيافة',child:Text('ضيافة'))],onChanged:(v)=>setState(()=>invoiceType=v??'مرتجع')),
+       const SizedBox(height:8),
+       TextField(controller:invoiceAmount,keyboardType:const TextInputType.numberWithOptions(decimal:true),textDirection:TextDirection.ltr,decoration:const InputDecoration(labelText:'المبلغ')),
+       const SizedBox(height:8),OutlinedButton.icon(onPressed:addInvoice,icon:const Icon(Icons.add),label:const Text('إضافة فاتورة')),
+      ])));
+     });
+   });
+ }
+}
+
 class SupervisorDashboard extends StatelessWidget {const SupervisorDashboard({super.key,required this.user});final AppUser user;
  @override Widget build(BuildContext context){final db=FirebaseFirestore.instance;final rid=user.restaurantId;
   Stream<QuerySnapshot<Map<String,dynamic>>> q(String c)=>db.collection(c).where('restaurantId',isEqualTo:rid).snapshots();
   Widget metric(String c,String label)=>StreamBuilder(stream:q(c),builder:(context,s)=>Card(child:ListTile(title:Text(label),trailing:Text('${s.data?.docs.length??0}',style:Theme.of(context).textTheme.titleLarge))));
   return BasePage(user:user,title:'لوحة المشرف',child:ListView(padding:const EdgeInsets.all(12),children:[
-   StreamBuilder(stream:q('orders'),builder:(c,s){final docs=s.data?.docs??[];final today=DateTime.now();final sales=docs.where((d){final t=(d.data()['createdAt'] as Timestamp?)?.toDate();return t!=null&&t.year==today.year&&t.month==today.month&&t.day==today.day&&d.data()['status']!='cancelled';}).fold<double>(0,(v,d)=>v+((d.data()['total'] as num?)?.toDouble()??0));final count=docs.where((d){final t=(d.data()['createdAt'] as Timestamp?)?.toDate();return t!=null&&t.year==today.year&&t.month==today.month&&t.day==today.day;}).length;return Card(child:ListTile(title:const Text('مبيعات اليوم'),subtitle:Text('عدد الطلبات اليوم: $count'),trailing:Text(sales.toStringAsFixed(2),style:Theme.of(context).textTheme.titleLarge)));}),
+   SalesSummaryCard(user:user),
    metric('cancelled_orders','الفواتير الملغاة'),
    StreamBuilder(stream:q('cash_drawer'),builder:(c,s){final shortage=(s.data?.docs??[]).where((d)=>d.data()['type']=='shift_close').fold<double>(0,(v,d)=>v+((d.data()['shortage'] as num?)?.toDouble()??0));return Card(child:ListTile(title:const Text('صافي العجز/الزيادة المسجلة'),trailing:Text(shortage.toStringAsFixed(2))));}),
    StreamBuilder(stream:q('raw_inventory'),builder:(c,s){final today=DateTime.now();final day='${today.year.toString().padLeft(4,'0')}-${today.month.toString().padLeft(2,'0')}-${today.day.toString().padLeft(2,'0')}';final low=(s.data?.docs??[]).where((d){final x=d.data();return x['date']==day&&(x['quantity'] as num? ??0)<=10;}).toList();return Card(child:ExpansionTile(title:Text('أصناف المخزون الخام المنخفضة: ${low.length}',style:const TextStyle(color:Colors.red)),children:low.map((d)=>ListTile(title:Text(d.data()['itemName']??''),subtitle:Text('${d.data()['quantity']} ${d.data()['unit']??''}'))).toList()));}),
