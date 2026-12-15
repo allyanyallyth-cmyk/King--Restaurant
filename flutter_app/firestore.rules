@@ -94,7 +94,7 @@ service cloud.firestore {
    allow update: if sameRestaurant(resource.data) && dayOpen(resource.data) && (
      ((role('inventory') || staff()) && sameRestaurant(request.resource.data))
      || (role('kitchen')
-       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity','consumed','lastUpdated'])
+       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity','consumed','lastUpdated','pendingInKitchen','approvedByRaw'])
        && request.resource.data.quantity is number
        && request.resource.data.quantity >= 0
        && request.resource.data.quantity <= resource.data.quantity
@@ -120,6 +120,30 @@ service cloud.firestore {
        && request.resource.data.prepared >= resource.data.prepared)
    );
    allow delete: if false;
+  }
+  match /daily_sales/{id} {
+   allow read: if staff() && sameRestaurant(resource.data);
+   allow create: if staff() && sameRestaurant(request.resource.data) && dayOpen(request.resource.data)
+     && request.resource.data.cash is number && request.resource.data.cash >= 0
+     && request.resource.data.network is number && request.resource.data.network >= 0;
+   allow update: if staff() && sameRestaurant(resource.data) && dayOpen(resource.data)
+     && sameRestaurant(request.resource.data)
+     && request.resource.data.cash is number && request.resource.data.cash >= 0
+     && request.resource.data.network is number && request.resource.data.network >= 0;
+   allow delete: if false;
+  }
+  match /daily_invoices/{id} {
+   allow read: if staff() && sameRestaurant(resource.data);
+   allow create: if staff() && sameRestaurant(request.resource.data) && dayOpen(request.resource.data)
+     && request.resource.data.type in ['مرتجع','ملغية','ضيافة']
+     && request.resource.data.amount is number && request.resource.data.amount >= 0;
+   allow update, delete: if false;
+  }
+  match /customer_complaints/{id} {
+   allow read: if staff() && sameRestaurant(resource.data);
+   allow create: if signedIn() && sameRestaurant(request.resource.data)
+     && request.resource.data.createdBy == request.auth.uid;
+   allow update, delete: if false;
   }
   match /daily_reports/{id} {
    allow get: if signedIn() && (!exists(/databases/$(database)/documents/daily_reports/$(id)) || (sameRestaurant(resource.data) && profile().role in ['inventory','kitchen','supervisor']));
