@@ -242,7 +242,7 @@ class _SalesSummaryCardState extends State<SalesSummaryCard> {
        Text(total.toStringAsFixed(2)+' ر.س',style:Theme.of(context).textTheme.headlineMedium),
        Text('كاش: ${c.toStringAsFixed(2)} | شبكة: ${n.toStringAsFixed(2)} | مرتجع: ${returns.toStringAsFixed(2)}'),
        const SizedBox(height:10),
-       Row(children:[Expanded(child:TextField(controller:cash,keyboardType:const TextInputType.numberWithOptions(decimal:true),textDirection:TextDirection.ltr,decoration:const InputDecoration(labelText:'الكاش'))),const SizedBox(width:8),Expanded(child:TextField(controller:network,keyboardType:const TextInputType.numberWithOptions(decimal:true),textDirection:TextDirection.ltr,decoration:const InputDecoration(labelText:'الشبكة')))]),
+       Row(children:[Expanded(child:TextField(controller:cash,keyboardType:const TextInputType.numberWithOptions(decimal:true),textDirection:TextDirection.ltr,decoration:const InputDecoration(labelText:'الكاش'),onChanged:(_)=>setState((){}))),const SizedBox(width:8),Expanded(child:TextField(controller:network,keyboardType:const TextInputType.numberWithOptions(decimal:true),textDirection:TextDirection.ltr,decoration:const InputDecoration(labelText:'الشبكة'),onChanged:(_)=>setState((){})))]),
        const SizedBox(height:8),FilledButton(onPressed:busy?null:saveSales,child:const Text('حفظ المبيعات')),
        const Divider(height:22),
        const Text('إضافة فاتورة',style:TextStyle(fontWeight:FontWeight.bold)),
