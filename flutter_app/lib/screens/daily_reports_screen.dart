@@ -349,9 +349,18 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
   }
 
   String buildReportText() {
-    final out = StringBuffer('تقرير مطعمي اليومي - جدة\nالتاريخ: ' + day + '\n');
+    final cash = (salesData['cash'] as num? ?? 0).toDouble();
+    final network = (salesData['network'] as num? ?? 0).toDouble();
+    final returns = invoiceRows.where((r) => r.data()['type'] == 'مرتجع').fold<double>(0, (v, r) => v + ((r.data()['amount'] as num?)?.toDouble() ?? 0));
+    final out = StringBuffer('تقرير مطعمي اليومي - جدة\\nالتاريخ: ' + day + '\\n');
+    out.writeln('ملخص المبيعات: كاش ' + cash.toString() + ' + شبكة ' + network.toString() + ' + المرتجعات النقدية (+) ' + returns.toString() + ' = الإجمالي ' + (cash + network + returns).toString());
+    out.writeln('الفواتير:');
+    for (final invoice in invoiceRows) {
+      final x = invoice.data();
+      out.writeln((x['name'] ?? '').toString() + ' • ' + (x['type'] ?? '').toString() + ' • ' + (x['amount'] ?? 0).toString());
+    }
     for (final group in buildGroups().entries) {
-      out.writeln('\nالوحدة: ' + group.key);
+      out.writeln('\\nالوحدة: ' + group.key);
       for (final row in group.value) {
         out.writeln(row['name'].toString() + ': أول اليوم ' + row['start'].toString() +
             '، مسحوب ' + row['pulled'].toString() + '، متبقي ' + row['remaining'].toString() +
@@ -359,7 +368,7 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
             '، معلق بالمطبخ ' + row['pending'].toString());
       }
     }
-    out.writeln('\nالجرد الختامي:');
+    out.writeln('\\nالجرد الختامي:');
     for (final row in closingRows) {
       final x = row.data();
       out.writeln(x['itemName'].toString() + ': جهزنا ' + x['prepared'].toString() +
