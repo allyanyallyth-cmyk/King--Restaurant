@@ -1,5 +1,5 @@
 name: king_restaurant_app
-description: Multi-role restaurant operations app for Android and iOS.
+description: Restaurant operations app for مطعم الجريف.
 publish_to: 'none'
 version: 1.0.0+1
 environment:
@@ -17,5 +17,16 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.4
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/aljuraif_splash.jpg
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/images/aljuraif_splash.jpg
+  adaptive_icon_background: "#5B081F"
+  adaptive_icon_foreground: assets/images/aljuraif_splash.jpg
+  remove_alpha_ios: true
