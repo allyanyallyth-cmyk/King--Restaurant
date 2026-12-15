@@ -470,7 +470,7 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
       headerPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 7),
     );
     pdf.addPage(pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
+      pageFormat: PdfPageFormat.a4.landscape,
       margin: const pw.EdgeInsets.all(28),
       theme: pw.ThemeData.withFont(base: font),
       textDirection: pw.TextDirection.rtl,
