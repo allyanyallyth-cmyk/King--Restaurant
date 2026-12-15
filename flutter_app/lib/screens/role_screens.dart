@@ -11,41 +11,56 @@ import 'user_management_screen.dart';
 class BasePage extends StatelessWidget {
  const BasePage({super.key,required this.user,required this.title,required this.child});
  final AppUser user; final String title; final Widget child;
+
+ int get _selected => switch(title) {
+  'لوحة المشرف' => 0,
+  'الكاشير' => 1,
+  'المطبخ' => 2,
+  'المخزون' => 3,
+  _ => 4,
+ };
+
+ void _go(BuildContext context,int index) {
+  if(index==_selected)return;
+  Widget? page;
+  switch(index) {
+   case 0: page=SupervisorDashboard(user:user); break;
+   case 1: page=CashierScreen(user:user); break;
+   case 2: page=KitchenScreen(user:user); break;
+   case 3: page=DailyReportsScreen(user:user,initialTab:0); break;
+   case 4:
+    showModalBottomSheet(context:context,showDragHandle:true,builder:(sheet)=>SafeArea(child:Wrap(children:[
+     ListTile(leading:const Icon(Icons.assessment_outlined),title:const Text('التقارير اليومية'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>DailyReportsScreen(user:user,initialTab:3)));}),
+     ListTile(leading:const Icon(Icons.event_available),title:const Text('الحضور والانصراف'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>AttendanceScreen(user:user)));}),
+     ListTile(leading:const Icon(Icons.account_balance_wallet),title:const Text('درج الكاشير'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>CashDrawerScreen(user:user)));}),
+     ListTile(leading:const Icon(Icons.manage_accounts),title:const Text('إدارة المستخدمين'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>UserManagementScreen(user:user)));}),
+    ])));
+    return;
+  }
+  if(page!=null)Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>page!));
+ }
+
  @override Widget build(BuildContext context)=>Scaffold(
   appBar:AppBar(title:Text(title),actions:[
    if(user.role!=AppRole.cashier) IconButton(tooltip:'تقارير اليوم',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DailyReportsScreen(user:user,initialTab:user.role==AppRole.manager||user.role==AppRole.supervisor?3:user.role==AppRole.kitchen?1:0))),icon:const Icon(Icons.assessment_outlined)),
-
    if(user.role==AppRole.supervisor) IconButton(tooltip:'إدارة المستخدمين',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>UserManagementScreen(user:user))),icon:const Icon(Icons.manage_accounts)),
    IconButton(tooltip:'الحضور والانصراف',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AttendanceScreen(user:user))),icon:const Icon(Icons.event_available)),
    if(user.role==AppRole.cashier)IconButton(tooltip:'درج الكاشير',onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CashDrawerScreen(user:user))),icon:const Icon(Icons.point_of_sale)),
    IconButton(onPressed:()=>AuthService.instance.signOut(),icon:const Icon(Icons.logout))
   ]),
-  // Supervisors can navigate across all operational modules without changing the employee's role.
-  drawer: user.role==AppRole.supervisor ? Drawer(
-   child:SafeArea(child:ListView(padding:EdgeInsets.zero,children:[
-    DrawerHeader(decoration:const BoxDecoration(color:Color(0xff183c32)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.end,children:[
-     const Icon(Icons.restaurant_menu,color:Colors.white,size:34),
-     const SizedBox(height:8),
-     Text('إدارة المطعم',style:Theme.of(context).textTheme.titleLarge?.copyWith(color:Colors.white)),
-     Text(user.name,style:const TextStyle(color:Colors.white70)),
-     const Text('صلاحية مشرف شاملة',style:TextStyle(color:Colors.white70)),
-    ])),
-    ListTile(leading:const Icon(Icons.dashboard),title:const Text('لوحة المشرف'),onTap:()=>Navigator.pop(context)),
-    ListTile(leading:const Icon(Icons.point_of_sale),title:const Text('قسم الكاشير'),onTap:()=>_openSection(context,CashierScreen(user:user))),
-    ListTile(leading:const Icon(Icons.soup_kitchen),title:const Text('قسم المطبخ'),onTap:()=>_openSection(context,KitchenScreen(user:user))),
-    ListTile(leading:const Icon(Icons.inventory_2),title:const Text('قسم المخزون'),onTap:()=>_openSection(context,DailyReportsScreen(user:user,initialTab:0))),
-    ListTile(leading:const Icon(Icons.assessment),title:const Text('التقارير اليومية'),onTap:()=>_openSection(context,DailyReportsScreen(user:user,initialTab:3))),
-    ListTile(leading:const Icon(Icons.event_available),title:const Text('الحضور والانصراف'),onTap:()=>_openSection(context,AttendanceScreen(user:user))),
-    ListTile(leading:const Icon(Icons.account_balance_wallet),title:const Text('درج الكاشير'),onTap:()=>_openSection(context,CashDrawerScreen(user:user))),
-    ListTile(leading:const Icon(Icons.manage_accounts),title:const Text('إدارة المستخدمين'),onTap:()=>_openSection(context,UserManagementScreen(user:user))),
-   ])),
+  body:child,
+  bottomNavigationBar:user.role==AppRole.supervisor ? NavigationBar(
+   selectedIndex:_selected,
+   onDestinationSelected:(i)=>_go(context,i),
+   destinations:const [
+    NavigationDestination(icon:Icon(Icons.dashboard_outlined),selectedIcon:Icon(Icons.dashboard),label:'الرئيسية'),
+    NavigationDestination(icon:Icon(Icons.point_of_sale_outlined),selectedIcon:Icon(Icons.point_of_sale),label:'الكاشير'),
+    NavigationDestination(icon:Icon(Icons.soup_kitchen_outlined),selectedIcon:Icon(Icons.soup_kitchen),label:'المطبخ'),
+    NavigationDestination(icon:Icon(Icons.inventory_2_outlined),selectedIcon:Icon(Icons.inventory_2),label:'المخزون'),
+    NavigationDestination(icon:Icon(Icons.apps_outlined),selectedIcon:Icon(Icons.apps),label:'المزيد'),
+   ],
   ):null,
-  body:child);
- 
- void _openSection(BuildContext context,Widget page){
-  Navigator.pop(context);
-  Navigator.push(context,MaterialPageRoute(builder:(_)=>page));
- }
+ );
 }
 
 class CashierScreen extends StatefulWidget {const CashierScreen({super.key,required this.user});final AppUser user;@override State<CashierScreen> createState()=>_CashierState();}
