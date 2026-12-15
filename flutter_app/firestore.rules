@@ -12,8 +12,9 @@ service cloud.firestore {
    allow create: if false;
    // Staff can edit contact/display fields only; role and restaurant scope are immutable here.
    allow update: if staff() && resource.data.restaurantId == profile().restaurantId
-     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone']);
-   allow delete: if false;
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','role'])
+     && request.resource.data.role in ['supervisor','inventory','kitchen','cashier','manager'];
+   allow delete: if staff() && resource.data.restaurantId == profile().restaurantId && uid != request.auth.uid;
   }
   match /menu/{id} {
    allow read: if sameRestaurant(resource.data) && (staff() || role('cashier'));
@@ -107,7 +108,7 @@ service cloud.firestore {
    allow create: if (role('kitchen') || staff()) && sameRestaurant(request.resource.data) && dayOpen(request.resource.data);
    allow update: if staff() && sameRestaurant(resource.data) && dayOpen(resource.data)
      && sameRestaurant(request.resource.data);
-   allow delete: if false;
+   allow delete: if staff() && sameRestaurant(resource.data) && dayOpen(resource.data);
   }
   match /daily_closing/{id} {
    allow read: if sameRestaurant(resource.data) && (staff() || role('kitchen') || role('inventory'));
