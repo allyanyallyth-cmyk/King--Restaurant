@@ -55,7 +55,7 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
   String cleanDigits(String value) => value
       .replaceAllMapped(RegExp('[٠-٩]'), (m) => String.fromCharCode(m[0]!.codeUnitAt(0) - 0x0660 + 48))
       .replaceAllMapped(RegExp('[۰-۹]'), (m) => String.fromCharCode(m[0]!.codeUnitAt(0) - 0x06f0 + 48))
-      .replaceAll('٫', '.').replaceAll('،', '.');
+      .replaceAll('٫', '.').replaceAll('،', '.').replaceAll(',', '.');
   double number(String? value) => double.tryParse(cleanDigits(value ?? '').replaceAll(',', '.')) ?? 0;
 
   @override
@@ -261,9 +261,15 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
           .doc((day + '_' + id + '_' + name).replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_'))).toList();
       final closeSnaps = <DocumentSnapshot<Map<String, dynamic>>>[];
       for (final ref in closeRefs) { closeSnaps.add(await tx.get(ref)); }
+      final approvedByRaw = Map<String, dynamic>.from(raw['approvedByRaw'] ?? {});
+      for (final entry in dishes.entries) {
+        approvedByRaw[entry.key] = ((approvedByRaw[entry.key] as num?)?.toDouble() ?? 0) + entry.value;
+      }
       tx.update(rawRef, {
         'quantity': available - taken,
         'consumed': (raw['consumed'] as num? ?? 0) + taken,
+        'pendingInKitchen': pending,
+        'approvedByRaw': approvedByRaw,
         'lastUpdated': FieldValue.serverTimestamp(),
       });
       tx.set(batchRef, {
@@ -301,8 +307,8 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
       final sold = number(soldInputs[row.id]?.text);
       final waste = number(wasteInputs[row.id]?.text);
       final actual = number(actualInputs[row.id]?.text);
-      if (sold < 0 || waste < 0 || actual < 0 || sold + waste > prepared) {
-        throw StateError('البيع والهدر لا يجوز أن يتجاوزا المجهز للصنف: ' + (x['itemName'] ?? '').toString());
+      if (sold < 0 || waste < 0 || actual < 0 || sold + waste > prepared || actual > prepared) {
+        throw StateError('تحقق من الكميات: البيع + الهدر والباقي الفعلي لا يجوز أن تتجاوز كل منها المجهز للصنف: ' + (x['itemName'] ?? '').toString());
       }
       final expected = prepared - sold - waste;
       batch.update(row.reference, {
@@ -324,10 +330,13 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
       final related = closingRows.where((d) => d.data()['rawItemId'] == row.id);
       final waste = related.fold<double>(0, (sum, d) => sum + (d.data()['waste'] as num? ?? 0).toDouble());
       final pulled = (x['consumed'] as num? ?? 0).toDouble();
+      final opening = (x['opening'] as num? ?? 0).toDouble();
+      final added = (x['added'] as num? ?? 0).toDouble();
+      final pending = (pulled - cooked - waste).clamp(0, double.infinity).toDouble();
       (groups[unitName] ??= []).add({
-        'name': x['itemName'], 'start': (x['opening'] as num? ?? 0) + (x['added'] as num? ?? 0),
-        'pulled': pulled, 'remaining': x['quantity'] ?? 0,
-        'cooked': cooked, 'waste': waste, 'pending': pulled - cooked - waste,
+        'name': x['itemName'], 'start': opening,
+        'pulled': pulled, 'remaining': opening + added - pulled,
+        'cooked': cooked, 'waste': waste, 'pending': pending,
       });
     }
     return groups;
@@ -363,8 +372,8 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
       final sold = number(soldInputs[row.id]?.text);
       final waste = number(wasteInputs[row.id]?.text);
       final actual = number(actualInputs[row.id]?.text);
-      if (sold + waste > prepared) {
-        throw StateError('يوجد صنف تجاوز فيه البيع والهدر الكمية المجهزة: ' + x['itemName'].toString());
+      if (sold < 0 || waste < 0 || actual < 0 || sold + waste > prepared || actual > prepared) {
+        throw StateError('يوجد صنف تجاوز فيه البيع أو الهدر أو الباقي الفعلي الكمية المجهزة: ' + x['itemName'].toString());
       }
       final expected = prepared - sold - waste;
       closingBatch.update(row.reference, {
@@ -635,14 +644,16 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
         x['itemName'].toString() + ' • جهزنا ' + prepared.toString(),
         Column(children: [
           Row(children: [
-            Expanded(child: numberField(soldInputs[row.id]!, 'بعنا')),
-            const SizedBox(width: 8), Expanded(child: numberField(wasteInputs[row.id]!, 'الهدر')),
+            Expanded(child: Column(children: [const Text('بعنا', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)), numberField(soldInputs[row.id]!, 'الكمية')])),
+            const SizedBox(width: 8),
+            Expanded(child: Column(children: [const Text('هدر', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)), numberField(wasteInputs[row.id]!, 'الكمية')])),
+            const SizedBox(width: 8),
+            Expanded(child: Column(children: [const Text('باقي فعلي', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)), numberField(actualInputs[row.id]!, 'الكمية')])),
           ]),
-          const SizedBox(height: 8), numberField(actualInputs[row.id]!, 'الباقي الفعلي'),
           const SizedBox(height: 8),
           Align(alignment: Alignment.centerRight, child: Text('المتوقع: ' + expected.toString() + ' • الفرق: ' + difference.toString(),
               style: TextStyle(color: difference == 0 ? _green : Colors.red, fontWeight: FontWeight.bold))),
-          if (sold + waste > prepared) const Text('خطأ: البيع والهدر يتجاوزان الكمية المجهزة.', style: TextStyle(color: Colors.red)),
+          if (sold + waste > prepared || actual > prepared) const Text('خطأ: لا يجوز أن يتجاوز البيع والهدر أو الباقي الفعلي الكمية المجهزة.', style: TextStyle(color: Colors.red)),
         ]),
       ));
     }),
@@ -675,6 +686,8 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
             ]),
           ],
         ))),
+      if (closingRows.any((r) => ((r.data()['difference'] as num?)?.toDouble() ?? 0) != 0))
+        section('تنبيه: فروقات الجرد', const Text('يوجد عجز أو فرق جرد. راجع الكميات قبل إرسال التقرير.', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold))),
       section('ملخص الجرد الختامي', Column(children: [
         for (final row in closingRows) ListTile(dense: true,
           title: Text(row.data()['itemName'].toString()),
