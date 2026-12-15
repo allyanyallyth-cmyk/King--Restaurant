@@ -253,7 +253,7 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
       if (!rawSnap.exists || rawSnap.data()?['restaurantId'] != restaurantId) throw StateError('صنف المخزون غير موجود.');
       final raw = rawSnap.data()!;
       final available = (raw['quantity'] as num? ?? 0).toDouble();
-      final previousPending = pendingFor(id);
+      final previousPending = (raw['pendingInKitchen'] as num?)?.toDouble() ?? pendingFor(id);
       if (taken < 0 || taken > available) throw StateError('المسحوب يتجاوز المتاح: ' + available.toString());
       if (cooked > taken + previousPending) throw StateError('المطبوخ يتجاوز المسحوب والمعلق.');
       final pending = taken + previousPending - cooked;
@@ -335,7 +335,7 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
       final pending = (pulled - cooked - waste).clamp(0, double.infinity).toDouble();
       (groups[unitName] ??= []).add({
         'name': x['itemName'], 'start': opening,
-        'pulled': pulled, 'remaining': opening + added - pulled,
+        'pulled': pulled, 'remaining': opening - pulled,
         'cooked': cooked, 'waste': waste, 'pending': pending,
       });
     }
@@ -668,10 +668,10 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
       for (final group in groups.entries) section('قسم الوحدة: ' + group.key,
         SingleChildScrollView(scrollDirection: Axis.horizontal, child: DataTable(
           columns: const [
-            DataColumn(label: Text('الصنف')), DataColumn(label: Text('أول اليوم')),
-            DataColumn(label: Text('المسحوب')), DataColumn(label: Text('المتبقي')),
-            DataColumn(label: Text('المطبوخ')), DataColumn(label: Text('الهدر')),
-            DataColumn(label: Text('باقي خام بالمطبخ')),
+            DataColumn(label: Text('الصنف')), DataColumn(label: Text('رصيد المخزون (أول اليوم)')),
+            DataColumn(label: Text('المسحوب للمطبخ')), DataColumn(label: Text('رصيد المخزون (المتبقي)')),
+            DataColumn(label: Text('المطبوخ (الاستهلاك الفعلي)')), DataColumn(label: Text('الهدر')),
+            DataColumn(label: Text('باقي خام في المطبخ')),
           ],
           rows: [
             for (final row in group.value) DataRow(cells: [
