@@ -108,11 +108,47 @@ class KitchenScreen extends StatelessWidget {const KitchenScreen({super.key,requ
  }));}
 }
 
-class InventoryScreen extends StatelessWidget {const InventoryScreen({super.key,required this.user});final AppUser user;
+class InventoryScreen extends StatelessWidget {
+ const InventoryScreen({super.key,required this.user});final AppUser user;
+ Future<void> _edit(BuildContext context,{DocumentSnapshot<Map<String,dynamic>>? doc})async{
+  final d=doc?.data()??{};
+  final name=TextEditingController(text:(d['itemName']??'').toString());
+  final qty=TextEditingController(text:(d['quantity']??0).toString());
+  final min=TextEditingController(text:(d['minQuantity']??0).toString());
+  final unit=TextEditingController(text:(d['unit']??'حبة').toString());
+  final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(doc==null?'إضافة صنف للمخزون':'تعديل بيانات المخزون'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+   TextField(controller:name,decoration:const InputDecoration(labelText:'اسم الصنف')),
+   TextField(controller:qty,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'الكمية الحالية')),
+   TextField(controller:min,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'حد التنبيه')),
+   TextField(controller:unit,decoration:const InputDecoration(labelText:'الوحدة')),
+  ])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ'))]));
+  if(yes!=true)return;
+  final n=name.text.trim(),q=int.tryParse(qty.text),m=int.tryParse(min.text);
+  if(n.isEmpty||q==null||q<0||m==null||m<0){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تحقق من الاسم والكميات.')));return;}
+  final payload=<String,dynamic>{'itemName':n,'quantity':q,'minQuantity':m,'unit':unit.text.trim().isEmpty?'حبة':unit.text.trim(),'restaurantId':user.restaurantId,'updatedAt':FieldValue.serverTimestamp()};
+  final col=FirebaseFirestore.instance.collection('inventory');
+  if(doc==null){await col.add(payload);}else{await doc.reference.update(payload);}
+ }
+ Future<void> _delete(BuildContext context,DocumentSnapshot<Map<String,dynamic>> doc)async{
+  final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('حذف صنف المخزون'),content:const Text('تأكد من عدم ارتباط الصنف بوصفات أو عمليات جارية. ستبقى حركات المخزون السابقة محفوظة.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('تراجع')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حذف الصنف'))]));
+  if(yes==true)await doc.reference.delete();
+ }
  @override Widget build(BuildContext context){final svc=RestaurantService(user.restaurantId);return BasePage(user:user,title:'المخزون',child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:svc.inventory(),builder:(c,s){
   if(s.hasError)return Center(child:Text('خطأ المخزون: ${s.error}'));
   if(!s.hasData)return const Center(child:CircularProgressIndicator());
-  return ListView(children:s.data!.docs.map((d){final x=d.data();final low=(x['quantity'] as num? ??0)<=(x['minQuantity'] as num? ??0);return ListTile(title:Text(x['itemName']??''),subtitle:Text('${x['quantity']} ${x['unit']??''} • الحد الأدنى ${x['minQuantity']??0}'),trailing:Row(mainAxisSize:MainAxisSize.min,children:[if(low)const Icon(Icons.warning,color:Colors.red),IconButton(tooltip:'استلام بضاعة',icon:const Icon(Icons.add_box),onPressed:()=>_receive(context,svc,d.id))]));}).toList());
+  return ListView(padding:const EdgeInsets.all(12),children:[
+   Row(children:[const Expanded(child:Text('أصناف المخزون',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold))),if(user.role==AppRole.supervisor)FilledButton.icon(onPressed:()=>_edit(context),icon:const Icon(Icons.add),label:const Text('إضافة صنف'))]),
+   const SizedBox(height:8),
+   ...s.data!.docs.map((d){final x=d.data();final low=(x['quantity'] as num? ??0)<=(x['minQuantity'] as num? ??0);return Card(child:ListTile(
+    leading:CircleAvatar(child:Icon(low?Icons.warning_amber:Icons.inventory_2,color:low?Colors.red:null)),
+    title:Text(x['itemName']??''),subtitle:Text('${x['quantity']} ${x['unit']??''} • الحد الأدنى ${x['minQuantity']??0}'),
+    trailing:Wrap(spacing:0,children:[
+     IconButton(tooltip:'استلام بضاعة',icon:const Icon(Icons.add_box_outlined),onPressed:()=>_receive(context,svc,d.id)),
+     if(user.role==AppRole.supervisor)IconButton(tooltip:'تعديل',icon:const Icon(Icons.edit_outlined),onPressed:()=>_edit(context,doc:d)),
+     if(user.role==AppRole.supervisor)IconButton(tooltip:'حذف',icon:const Icon(Icons.delete_outline,color:Colors.red),onPressed:()=>_delete(context,d)),
+    ]),
+   ));}),
+  ]);
  }));}
  Future<void> _receive(BuildContext context,RestaurantService svc,String id)async{
   final ctl=TextEditingController();
