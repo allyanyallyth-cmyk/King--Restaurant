@@ -337,8 +337,7 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
       final waste = related.fold<double>(0, (sum, d) => sum + (d.data()['waste'] as num? ?? 0).toDouble());
       final pulled = (x['consumed'] as num? ?? 0).toDouble();
       final opening = (x['opening'] as num? ?? 0).toDouble();
-      final added = (x['added'] as num? ?? 0).toDouble();
-      final pending = (pulled - cooked - waste).clamp(0, double.infinity).toDouble();
+      final pending = pulled - cooked - waste;
       (groups[unitName] ??= []).add({
         'name': x['itemName'], 'start': opening,
         'pulled': pulled, 'remaining': opening - pulled,
@@ -704,7 +703,7 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
             ]),
           ],
         ))),
-      if (closingRows.any((r) => ((r.data()['difference'] as num?)?.toDouble() ?? 0) != 0))
+      if (buildGroups().values.expand((g) => g).any((r) => (r['pending'] as num) < 0 || (r['remaining'] as num) < 0) || closingRows.any((r) => ((r.data()['difference'] as num?)?.toDouble() ?? 0) != 0))
         section('تنبيه: فروقات الجرد', const Text('يوجد عجز أو فرق جرد. راجع الكميات قبل إرسال التقرير.', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold))),
       section('ملخص الجرد الختامي', Column(children: [
         for (final row in closingRows) ListTile(dense: true,
