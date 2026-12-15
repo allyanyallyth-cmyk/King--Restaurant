@@ -27,13 +27,14 @@ class BasePage extends StatelessWidget {
    case 0: page=SupervisorDashboard(user:user); break;
    case 1: page=CashierScreen(user:user); break;
    case 2: page=KitchenScreen(user:user); break;
-   case 3: page=DailyReportsScreen(user:user,initialTab:0); break;
+   case 3: page=InventoryScreen(user:user); break;
    case 4:
     showModalBottomSheet(context:context,showDragHandle:true,builder:(sheet)=>SafeArea(child:Wrap(children:[
      ListTile(leading:const Icon(Icons.assessment_outlined),title:const Text('التقارير اليومية'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>DailyReportsScreen(user:user,initialTab:3)));}),
      ListTile(leading:const Icon(Icons.event_available),title:const Text('الحضور والانصراف'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>AttendanceScreen(user:user)));}),
      ListTile(leading:const Icon(Icons.account_balance_wallet),title:const Text('درج الكاشير'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>CashDrawerScreen(user:user)));}),
-     ListTile(leading:const Icon(Icons.manage_accounts),title:const Text('إدارة المستخدمين'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>UserManagementScreen(user:user)));}),
+     ListTile(leading:const Icon(Icons.manage_accounts),title:const Text('إدارة الموظفين'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>UserManagementScreen(user:user)));}),
+     ListTile(leading:const Icon(Icons.restaurant_menu),title:const Text('إدارة قائمة الطعام'),onTap:(){Navigator.pop(sheet);Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>MenuManagementScreen(user:user)));}),
     ])));
     return;
   }
@@ -157,6 +158,47 @@ class InventoryScreen extends StatelessWidget {
  }
 }
 
+class MenuManagementScreen extends StatefulWidget {
+ const MenuManagementScreen({super.key,required this.user});final AppUser user;
+ @override State<MenuManagementScreen> createState()=>_MenuManagementScreenState();
+}
+class _MenuManagementScreenState extends State<MenuManagementScreen>{
+ final db=FirebaseFirestore.instance;
+ Future<void> _edit(BuildContext context,{DocumentSnapshot<Map<String,dynamic>>? doc})async{
+  final d=doc?.data()??{};final name=TextEditingController(text:(d['name']??'').toString());final price=TextEditingController(text:(d['price']??'').toString());
+  final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(doc==null?'إضافة صنف':'تعديل الصنف'),content:Column(mainAxisSize:MainAxisSize.min,children:[
+   TextField(controller:name,decoration:const InputDecoration(labelText:'اسم الصنف')),
+   TextField(controller:price,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'السعر بالريال')),
+  ]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ'))]));
+  if(yes!=true)return;final n=name.text.trim(),p=double.tryParse(price.text.trim());
+  if(n.isEmpty||p==null||p<0){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('أدخل اسماً وسعراً صحيحاً.')));return;}
+  final payload=<String,dynamic>{'name':n,'price':p,'restaurantId':widget.user.restaurantId,'active':true,'recipe':Map<String,dynamic>.from(d['recipe']??{})};
+  if(doc==null){await db.collection('menu').add(payload);}else{await doc.reference.update(payload);}
+ }
+ Future<void> _delete(BuildContext context,DocumentSnapshot<Map<String,dynamic>> doc)async{
+  final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('حذف الصنف'),content:const Text('سيختفي الصنف من قائمة البيع. الطلبات السابقة وسجلاتها لن تتأثر.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حذف'))]));
+  if(yes==true)await doc.reference.delete();
+ }
+ @override Widget build(BuildContext context)=>BasePage(user:widget.user,title:'إدارة القائمة',child:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('menu').where('restaurantId',isEqualTo:widget.user.restaurantId).snapshots(),builder:(c,s){
+  if(s.hasError)return Center(child:Text('تعذر تحميل القائمة: ${s.error}'));if(!s.hasData)return const Center(child:CircularProgressIndicator());
+  return ListView(padding:const EdgeInsets.all(12),children:[
+   Row(children:[const Expanded(child:Text('قائمة الطعام',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold))),FilledButton.icon(onPressed:()=>_edit(context),icon:const Icon(Icons.add),label:const Text('إضافة صنف'))]),
+   ...s.data!.docs.map((d){final x=d.data();return Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.restaurant_menu)),title:Text((x['name']??'صنف').toString()),subtitle:Text('${x['price']??0} ر.س'),trailing:Wrap(children:[
+    IconButton(onPressed:()=>_edit(context,doc:d),icon:const Icon(Icons.edit_outlined)),
+    IconButton(onPressed:()=>_delete(context,d),icon:const Icon(Icons.delete_outline,color:Colors.red)),
+   ])));}),
+  ]);
+ }));
+}
+
+Widget _action(BuildContext context,String title,String subtitle,IconData icon,Widget page)=>Card(
+ child:InkWell(borderRadius:BorderRadius.circular(18),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>page)),
+  child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[
+   Icon(icon,size:27,color:Theme.of(context).colorScheme.primary),const SizedBox(height:7),
+   Text(title,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:15)),
+   Text(subtitle,maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall),
+  ])),
+ );
 class SupervisorDashboard extends StatelessWidget {const SupervisorDashboard({super.key,required this.user});final AppUser user;
  @override Widget build(BuildContext context){final db=FirebaseFirestore.instance;final rid=user.restaurantId;
   Stream<QuerySnapshot<Map<String,dynamic>>> q(String c)=>db.collection(c).where('restaurantId',isEqualTo:rid).snapshots();
@@ -166,6 +208,17 @@ class SupervisorDashboard extends StatelessWidget {const SupervisorDashboard({su
    metric('cancelled_orders','الفواتير الملغاة'),
    StreamBuilder(stream:q('cash_drawer'),builder:(c,s){final shortage=(s.data?.docs??[]).where((d)=>d.data()['type']=='shift_close').fold<double>(0,(v,d)=>v+((d.data()['shortage'] as num?)?.toDouble()??0));return Card(child:ListTile(title:const Text('صافي العجز/الزيادة المسجلة'),trailing:Text(shortage.toStringAsFixed(2))));}),
    StreamBuilder(stream:q('raw_inventory'),builder:(c,s){final today=DateTime.now();final day='${today.year.toString().padLeft(4,'0')}-${today.month.toString().padLeft(2,'0')}-${today.day.toString().padLeft(2,'0')}';final low=(s.data?.docs??[]).where((d){final x=d.data();return x['date']==day&&(x['quantity'] as num? ??0)<=10;}).toList();return Card(child:ExpansionTile(title:Text('أصناف المخزون الخام المنخفضة: ${low.length}',style:const TextStyle(color:Colors.red)),children:low.map((d)=>ListTile(title:Text(d.data()['itemName']??''),subtitle:Text('${d.data()['quantity']} ${d.data()['unit']??''}'))).toList()));}),
+   const SizedBox(height:14),const Text('إدارة المطعم',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
+   GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.55,crossAxisSpacing:10,mainAxisSpacing:10,children:[
+    _action(context,'قائمة الطعام','إضافة وتعديل وحذف',Icons.restaurant_menu,MenuManagementScreen(user:user)),
+    _action(context,'المخزون','إضافة وتعديل وحذف',Icons.inventory_2,InventoryScreen(user:user)),
+    _action(context,'الكاشير','الطلبات والمبيعات',Icons.point_of_sale,CashierScreen(user:user)),
+    _action(context,'المطبخ','متابعة التجهيز',Icons.soup_kitchen,KitchenScreen(user:user)),
+    _action(context,'الموظفون','إدارة الصلاحيات',Icons.manage_accounts,UserManagementScreen(user:user)),
+    _action(context,'الحضور','متابعة الدوام',Icons.event_available,AttendanceScreen(user:user)),
+    _action(context,'التقارير','الجرد والتقرير اليومي',Icons.assessment,DailyReportsScreen(user:user,initialTab:3)),
+    _action(context,'درج الكاشير','حركة الصندوق',Icons.account_balance_wallet,CashDrawerScreen(user:user)),
+   ]),
    metric('attendance','سجلات الحضور'),
    StreamBuilder(stream:q('attendance'),builder:(c,s){final today=DateTime.now();final late=(s.data?.docs??[]).where((d){final x=d.data();final t=(x['checkIn'] as Timestamp?)?.toDate();return t!=null&&t.year==today.year&&t.month==today.month&&t.day==today.day&&(x['delayMinutes'] as num? ??0)>0;}).toList();return Card(child:ExpansionTile(title:Text('المتأخرون اليوم: ${late.length}'),children:late.map((d)=>ListTile(title:Text(d.data()['employeeName']??d.data()['userId']??''),trailing:Text('${d.data()['delayMinutes']} دقيقة'))).toList()));}),
   ]));
