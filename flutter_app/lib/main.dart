@@ -21,9 +21,11 @@ class RestaurantApp extends StatelessWidget {
     title: 'مشرف المطعم',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xffb8860b), brightness: Brightness.dark),
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff7B1E3A), brightness: Brightness.dark),
       useMaterial3: true,
-      scaffoldBackgroundColor: const Color(0xff111315),
+      scaffoldBackgroundColor: const Color(0xff151114),
+      appBarTheme: const AppBarTheme(backgroundColor: Color(0xff64182F), foregroundColor: Colors.white),
+      navigationBarTheme: const NavigationBarThemeData(backgroundColor: Color(0xff64182F), indicatorColor: Color(0xffA64D68)),
     ),
     home: StreamBuilder(
       stream: AuthService.instance.authState,
