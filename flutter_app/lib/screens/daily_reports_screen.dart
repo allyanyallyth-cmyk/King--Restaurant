@@ -39,6 +39,8 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
   List<QueryDocumentSnapshot<Map<String, dynamic>>> cookingRows = [];
   List<QueryDocumentSnapshot<Map<String, dynamic>>> closingRows = [];
   List<QueryDocumentSnapshot<Map<String, dynamic>>> invoiceRows = [];
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> complaintRows = [];
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> attendanceRows = [];
   Map<String, dynamic> salesData = {};
   bool locked = false;
   bool busy = false;
@@ -84,6 +86,8 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
         collection('daily_closing').where('restaurantId', isEqualTo: restaurantId).where('date', isEqualTo: day).get(),
         collection('daily_reports').doc(restaurantId + '_' + day).get(),
         collection('daily_invoices').where('restaurantId', isEqualTo: restaurantId).get(),
+        collection('customer_complaints').where('restaurantId', isEqualTo: restaurantId).get(),
+        collection('attendance').where('restaurantId', isEqualTo: restaurantId).get(),
         collection('daily_sales').doc(restaurantId + '_' + day).get(),
       ]);
       if (!mounted) return;
@@ -97,7 +101,13 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
         closingRows = (result[2] as QuerySnapshot<Map<String, dynamic>>).docs;
         final report = (result[3] as DocumentSnapshot<Map<String, dynamic>>).data();
         invoiceRows = (result[4] as QuerySnapshot<Map<String, dynamic>>).docs.where((d) => d.data()['date'] == day).toList();
-        salesData = (result[5] as DocumentSnapshot<Map<String, dynamic>>).data() ?? {};
+        complaintRows = (result[5] as QuerySnapshot<Map<String, dynamic>>).docs.where((d) => d.data()['date'] == day).toList();
+        final attendanceDocs = (result[6] as QuerySnapshot<Map<String, dynamic>>).docs;
+        attendanceRows = attendanceDocs.where((d) {
+          final checkIn = (d.data()['checkIn'] as Timestamp?)?.toDate();
+          return checkIn != null && checkIn.year == today.year && checkIn.month == today.month && checkIn.day == today.day;
+        }).toList();
+        salesData = (result[7] as DocumentSnapshot<Map<String, dynamic>>).data() ?? {};
         locked = report?['isLocked'] == true;
         sentTime = report?['sentTimeFormatted'] as String?;
         if (selectedRaw == null || !rawRows.any((r) => r.id == selectedRaw)) {
@@ -358,7 +368,18 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
       final x = invoice.data();
       out.writeln((x['name'] ?? '').toString() + ' • ' + (x['type'] ?? '').toString() + ' • ' + (x['amount'] ?? 0).toString());
     }
-    for (final group in buildGroups().entries) {
+    out.writeln('الحضور والانصراف:');
+    for (final row in attendanceRows) {
+      final x = row.data();
+      out.writeln((x['employeeName'] ?? x['userId'] ?? '').toString() + ' • دخول: ' +
+          ((x['checkIn'] as Timestamp?)?.toDate().toString() ?? '—') + ' • خروج: ' +
+          ((x['checkOut'] as Timestamp?)?.toDate().toString() ?? 'لم يسجل') + ' • تأخير: ' + (x['delayMinutes'] ?? 0).toString());
+    }
+    out.writeln('شكاوى الزبائن:');
+    for (final row in complaintRows) {
+      out.writeln((row.data()['name'] ?? '').toString() + ' • ' + (row.data()['details'] ?? '').toString());
+    }
+    for (final group of buildGroups().entries) {
       out.writeln('\\nالوحدة: ' + group.key);
       for (final row in group.value) {
         out.writeln(row['name'].toString() + ': أول اليوم ' + row['start'].toString() +
@@ -407,45 +428,173 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
     }, SetOptions(merge: true));
   }, 'تم إرسال التقرير وقفل التعديل لهذا اليوم');
 
-  Future<void> exportPdf() async {
+  Future<pw.Document> _createDailyPdf() async {
     final font = await PdfGoogleFonts.notoNaskhArabicRegular();
     final pdf = pw.Document();
     final groups = buildGroups();
+    final cash = (salesData['cash'] as num? ?? 0).toDouble();
+    final network = (salesData['network'] as num? ?? 0).toDouble();
+    final returns = invoiceRows.where((r) => r.data()['type'] == 'مرتجع')
+        .fold<double>(0, (v, r) => v + ((r.data()['amount'] as num?)?.toDouble() ?? 0));
+    final cancelled = invoiceRows.where((r) => r.data()['type'] == 'ملغية')
+        .fold<double>(0, (v, r) => v + ((r.data()['amount'] as num?)?.toDouble() ?? 0));
+    final hospitality = invoiceRows.where((r) => r.data()['type'] == 'ضيافة')
+        .fold<double>(0, (v, r) => v + ((r.data()['amount'] as num?)?.toDouble() ?? 0));
+    final titleStyle = pw.TextStyle(font: font, fontSize: 17, fontWeight: pw.FontWeight.bold, color: PdfColor.fromInt(0xff7B1E3A));
+    final sectionStyle = pw.TextStyle(font: font, fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColor.fromInt(0xff7B1E3A));
+    final bodyStyle = pw.TextStyle(font: font, fontSize: 9);
+    final headerStyle = pw.TextStyle(font: font, fontSize: 8, fontWeight: pw.FontWeight.bold, color: PdfColors.white);
+    final tableBorder = pw.TableBorder.all(color: PdfColors.grey400, width: 0.5);
+    pw.Widget heading(String text) => pw.Padding(
+      padding: const pw.EdgeInsets.only(top: 12, bottom: 6),
+      child: pw.Text(text, style: sectionStyle, textDirection: pw.TextDirection.rtl),
+    );
+    pw.Widget table(List<String> headers, List<List<String>> rows) => pw.Table.fromTextArray(
+      headers: headers,
+      data: rows,
+      headerStyle: headerStyle,
+      cellStyle: bodyStyle,
+      headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xff7B1E3A)),
+      cellAlignment: pw.Alignment.centerRight,
+      headerAlignment: pw.Alignment.centerRight,
+      border: tableBorder,
+      cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+      headerPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 7),
+    );
     pdf.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(28),
       theme: pw.ThemeData.withFont(base: font),
       textDirection: pw.TextDirection.rtl,
-      build: (_) => [
-        pw.Header(level: 0, child: pw.Text('تقارير مطعمي Reports - جدة')),
-        pw.Text('التقرير اليومي النهائي • ' + day),
-        pw.Text('ملخص المبيعات: كاش ' + (salesData['cash'] ?? 0).toString() + ' + شبكة ' + (salesData['network'] ?? 0).toString() + ' + المرتجعات النقدية (+) ' + invoiceRows.where((r) => r.data()['type'] == 'مرتجع').fold<double>(0, (v, r) => v + ((r.data()['amount'] as num?)?.toDouble() ?? 0)).toString()),
-        pw.Text('الفواتير المسجلة:'),
-        for (final invoice in invoiceRows) pw.Text((invoice.data()['name'] ?? '').toString() + ' • ' + (invoice.data()['type'] ?? '').toString() + ' • ' + (invoice.data()['amount'] ?? 0).toString()),
+      header: (context) => pw.Container(
+        alignment: pw.Alignment.centerRight,
+        padding: const pw.EdgeInsets.only(bottom: 7),
+        decoration: const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: PdfColor.fromInt(0xffA64D68), width: 1.2))),
+        child: pw.Text('KING RESTAURANT • التقرير الإداري اليومي', style: pw.TextStyle(font: font, fontSize: 10, color: PdfColor.fromInt(0xff7B1E3A))),
+      ),
+      footer: (context) => pw.Container(
+        alignment: pw.Alignment.center,
+        margin: const pw.EdgeInsets.only(top: 8),
+        child: pw.Text('التاريخ: $day     •     الصفحة ${context.pageNumber} من ${context.pagesCount}',
+          style: pw.TextStyle(font: font, fontSize: 8, color: PdfColors.grey700)),
+      ),
+      build: (context) => [
+        pw.SizedBox(height: 8),
+        pw.Text('تقرير العمليات اليومية للمطعم', style: titleStyle, textDirection: pw.TextDirection.rtl),
+        pw.SizedBox(height: 4),
+        pw.Text('التاريخ: $day     |     أُعدّ التقرير: ${DateTime.now().toString().substring(0, 16)}',
+          style: bodyStyle, textDirection: pw.TextDirection.rtl),
+        heading('1. الملخص المالي والمبيعات'),
+        table(['البيان', 'المبلغ (ر.س)'], [
+          ['المبيعات النقدية - كاش', cash.toStringAsFixed(2)],
+          ['مبيعات الشبكة', network.toStringAsFixed(2)],
+          ['المرتجعات النقدية (+)', returns.toStringAsFixed(2)],
+          ['الفواتير الملغية', cancelled.toStringAsFixed(2)],
+          ['الضيافة', hospitality.toStringAsFixed(2)],
+          ['إجمالي المبيعات حسب المعادلة المعتمدة', (cash + network + returns).toStringAsFixed(2)],
+        ]),
+        heading('2. سجل الفواتير والمرتجعات والضيافة'),
+        table(['رقم / اسم الفاتورة', 'التصنيف', 'المبلغ (ر.س)', 'التفاصيل'], [
+          for (final invoice in invoiceRows) [
+            (invoice.data()['name'] ?? '—').toString(),
+            (invoice.data()['type'] ?? '—').toString(),
+            ((invoice.data()['amount'] as num?)?.toStringAsFixed(2) ?? '0.00'),
+            (invoice.data()['details'] ?? '—').toString(),
+          ],
+          if (invoiceRows.isEmpty) ['لا توجد فواتير مسجلة', '—', '0.00', '—'],
+        ]),
+        heading('3. حركة المخزون الخام حسب الوحدة'),
         for (final group in groups.entries) ...[
-          pw.SizedBox(height: 12),
-          pw.Text('قسم الوحدة: ' + group.key),
-          pw.Table.fromTextArray(
-            headers: const ['الصنف','أول اليوم','المسحوب','المتبقي','المطبوخ','الهدر','باقي خام بالمطبخ'],
-            data: [
-              for (final row in group.value) [
-                row['name'].toString(), row['start'].toString(), row['pulled'].toString(),
-                row['remaining'].toString(), row['cooked'].toString(), row['waste'].toString(), row['pending'].toString(),
-              ],
-              if (group.value.length >= 2) [
-                'إجمالي ' + group.key,
-                for (final key in ['start','pulled','remaining','cooked','waste','pending'])
-                  group.value.fold<double>(0, (sum, row) => sum + (row[key] as num).toDouble()).toString(),
-              ],
+          pw.Padding(padding: const pw.EdgeInsets.only(top: 5, bottom: 4),
+            child: pw.Text('الوحدة: ${group.key}', style: bodyStyle, textDirection: pw.TextDirection.rtl)),
+          table(['الصنف', 'رصيد أول اليوم', 'المسحوب للمطبخ', 'الرصيد المتبقي', 'المطبوخ', 'الهدر', 'باقي خام بالمطبخ'], [
+            for (final row in group.value) [
+              row['name'].toString(), row['start'].toString(), row['pulled'].toString(),
+              row['remaining'].toString(), row['cooked'].toString(), row['waste'].toString(), row['pending'].toString(),
             ],
-          ),
+            if (group.value.length >= 2) [
+              'إجمالي الوحدة',
+              for (final key in ['start','pulled','remaining','cooked','waste','pending'])
+                group.value.fold<double>(0, (sum, row) => sum + (row[key] as num).toDouble()).toStringAsFixed(2),
+            ],
+          ]),
         ],
-        pw.SizedBox(height: 12),
-        pw.Text('الجرد الختامي'),
-        for (final row in closingRows) pw.Text(row.data()['itemName'].toString() +
-            ': جهزنا ' + row.data()['prepared'].toString() + ' • بعنا ' +
-            (row.data()['sold'] ?? 0).toString() + ' • هدر ' + (row.data()['waste'] ?? 0).toString()),
+        heading('4. دفعات الطبخ المعتمدة'),
+        table(['الصنف الخام', 'الكمية المسحوبة', 'إجمالي المطبوخ', 'المتبقي المعلق'], [
+          for (final row in cookingRows) [
+            (row.data()['rawItem'] ?? '—').toString(),
+            (row.data()['rawTaken'] ?? 0).toString(),
+            (row.data()['totalCooked'] ?? 0).toString(),
+            (row.data()['pendingAfter'] ?? 0).toString(),
+          ],
+          if (cookingRows.isEmpty) ['لا توجد دفعات طبخ', '0', '0', '0'],
+        ]),
+        heading('5. الجرد الختامي والمطابقة'),
+        table(['الصنف', 'المجهز', 'المباع', 'الهدر', 'الباقي الفعلي', 'المتبقي المتوقع', 'الفرق'], [
+          for (final row in closingRows) [
+            (row.data()['itemName'] ?? '—').toString(),
+            (row.data()['prepared'] ?? 0).toString(),
+            (row.data()['sold'] ?? 0).toString(),
+            (row.data()['waste'] ?? 0).toString(),
+            (row.data()['actualRemaining'] ?? 0).toString(),
+            (row.data()['expectedRemaining'] ?? 0).toString(),
+            (row.data()['difference'] ?? 0).toString(),
+          ],
+          if (closingRows.isEmpty) ['لا توجد بيانات جرد ختامي', '0', '0', '0', '0', '0', '0'],
+        ]),
+        heading('6. حضور وانصراف العاملين'),
+        table(['اسم الموظف', 'وقت الدخول', 'وقت الخروج', 'التأخير بالدقائق'], [
+          for (final row in attendanceRows) [
+            (row.data()['employeeName'] ?? row.data()['userId'] ?? '—').toString(),
+            ((row.data()['checkIn'] as Timestamp?)?.toDate().toString() ?? '—'),
+            ((row.data()['checkOut'] as Timestamp?)?.toDate().toString() ?? 'لم يسجل'),
+            (row.data()['delayMinutes'] ?? 0).toString(),
+          ],
+          if (attendanceRows.isEmpty) ['لا توجد سجلات حضور اليوم', '—', '—', '0'],
+        ]),
+        heading('7. شكاوى الزبائن والإجراءات'),
+        table(['اسم الزبون', 'تفاصيل الشكوى والإجراء'], [
+          for (final row in complaintRows) [
+            (row.data()['name'] ?? '—').toString(),
+            (row.data()['details'] ?? '—').toString(),
+          ],
+          if (complaintRows.isEmpty) ['لا توجد شكاوى مسجلة اليوم', '—'],
+        ]),
+        heading('8. الملاحظات والتنبيهات'),
+        pw.Text(
+          (groups.values.expand((g) => g).any((r) => (r['pending'] as num) < 0 || (r['remaining'] as num) < 0) ||
+            closingRows.any((r) => ((r.data()['difference'] as num?)?.toDouble() ?? 0) != 0))
+            ? 'تنبيه: توجد أرصدة سالبة أو فروقات جرد. يرجى المراجعة قبل الاعتماد.'
+            : 'لم تُسجل فروقات في أرصدة المخزون أو الجرد ضمن البيانات المتاحة.',
+          style: bodyStyle, textDirection: pw.TextDirection.rtl),
+        pw.SizedBox(height: 18),
+        pw.Row(children: [
+          pw.Expanded(child: pw.Text('اعتماد المشرف: ................................', style: bodyStyle, textDirection: pw.TextDirection.rtl)),
+          pw.SizedBox(width: 20),
+          pw.Expanded(child: pw.Text('اعتماد الإدارة: ................................', style: bodyStyle, textDirection: pw.TextDirection.rtl)),
+        ]),
       ],
     ));
-    await Printing.layoutPdf(onLayout: (_) async => pdf.save(), name: 'restaurant-report-' + day + '.pdf');
+    return pdf;
+  }
+
+  Future<void> exportPdf() async {
+    try {
+      final pdf = await _createDailyPdf();
+      await Printing.layoutPdf(onLayout: (_) async => pdf.save(), name: 'king-restaurant-daily-report-$day.pdf');
+    } catch (e) {
+      if (mounted) notify('تعذر إنشاء ملف PDF: $e', error: true);
+    }
+  }
+
+  Future<void> sharePdf() async {
+    try {
+      final pdf = await _createDailyPdf();
+      final bytes = await pdf.save();
+      await Printing.sharePdf(bytes: bytes, filename: 'king-restaurant-daily-report-$day.pdf');
+    } catch (e) {
+      if (mounted) notify('تعذرت مشاركة ملف PDF: $e', error: true);
+    }
   }
 
   @override
@@ -715,8 +864,9 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
       ])),
       if (locked) section('حالة التقرير', Text('تم الإرسال للمدير ' + (sentTime ?? '') + ' — التعديل مغلق.')),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        OutlinedButton.icon(onPressed: () => Share.share(buildReportText()), icon: const Icon(Icons.chat), label: const Text('مشاركة التقرير')),
-        OutlinedButton.icon(onPressed: exportPdf, icon: const Icon(Icons.picture_as_pdf), label: const Text('تصدير PDF')),
+        OutlinedButton.icon(onPressed: () => Share.share(buildReportText()), icon: const Icon(Icons.chat), label: const Text('مشاركة ملخص نصي')),
+        OutlinedButton.icon(onPressed: exportPdf, icon: const Icon(Icons.picture_as_pdf), label: const Text('عرض / حفظ PDF')),
+        FilledButton.icon(onPressed: sharePdf, icon: const Icon(Icons.share), label: const Text('مشاركة ملف PDF')),
       ]),
       const SizedBox(height: 8),
       if (manager) FilledButton.icon(onPressed: locked ? null : sendReport,
