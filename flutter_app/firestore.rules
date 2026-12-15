@@ -122,7 +122,7 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /daily_sales/{id} {
-   allow read: if staff() && sameRestaurant(resource.data);
+   allow read: if (staff() || role('inventory')) && sameRestaurant(resource.data);
    allow create: if staff() && sameRestaurant(request.resource.data) && dayOpen(request.resource.data)
      && request.resource.data.cash is number && request.resource.data.cash >= 0
      && request.resource.data.network is number && request.resource.data.network >= 0;
@@ -133,7 +133,7 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /daily_invoices/{id} {
-   allow read: if staff() && sameRestaurant(resource.data);
+   allow read: if (staff() || role('inventory')) && sameRestaurant(resource.data);
    allow create: if staff() && sameRestaurant(request.resource.data) && dayOpen(request.resource.data)
      && request.resource.data.type in ['مرتجع','ملغية','ضيافة']
      && request.resource.data.amount is number && request.resource.data.amount >= 0;
