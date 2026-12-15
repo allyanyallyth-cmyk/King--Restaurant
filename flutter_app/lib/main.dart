@@ -18,7 +18,7 @@ class RestaurantApp extends StatelessWidget {
   const RestaurantApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'King Restaurant',
+    title: 'مطعم الجريف',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff7B1E3A), brightness: Brightness.dark),
@@ -45,15 +45,58 @@ class RestaurantApp extends StatelessWidget {
       ),
       snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     ),
-    home: StreamBuilder(
+    home: const AppStartupGate(),
+  );
+}
+
+class AppStartupGate extends StatefulWidget {
+  const AppStartupGate({super.key});
+
+  @override
+  State<AppStartupGate> createState() => _AppStartupGateState();
+}
+
+class _AppStartupGateState extends State<AppStartupGate> {
+  bool _showApp = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _showApp = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_showApp) {
+      return const Scaffold(
+        backgroundColor: Color(0xff5B081F),
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+              child: Image(
+                image: AssetImage('assets/images/aljuraif_splash.jpg'),
+                fit: BoxFit.contain,
+                width: double.infinity,
+                height: double.infinity,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return StreamBuilder(
       stream: AuthService.instance.authState,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const _Loading();
         if (!snapshot.hasData || snapshot.data == null) return const LoginScreen();
         return RoleRouter(uid: snapshot.data!.uid);
       },
-    ),
-  );
+    );
+  }
 }
 
 class _Loading extends StatelessWidget {
@@ -67,6 +110,7 @@ class FirebaseSetupError extends StatelessWidget {
   final Object error;
   @override
   Widget build(BuildContext context) => MaterialApp(
+    title: 'مطعم الجريف',
     home: Scaffold(
       body: Center(
         child: Padding(
