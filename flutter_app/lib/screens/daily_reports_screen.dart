@@ -387,7 +387,7 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
     for (final row in complaintRows) {
       out.writeln((row.data()['name'] ?? '').toString() + ' • ' + (row.data()['details'] ?? '').toString());
     }
-    for (final group of buildGroups().entries) {
+    for (final group in buildGroups().entries) {
       out.writeln('\\nالوحدة: ' + group.key);
       for (final row in group.value) {
         out.writeln(row['name'].toString() + ': أول اليوم ' + row['start'].toString() +
