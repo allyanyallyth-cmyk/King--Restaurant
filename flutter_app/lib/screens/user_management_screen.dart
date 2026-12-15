@@ -29,7 +29,7 @@ class UserManagementScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('إدارة المستخدمين'),
-          backgroundColor: const Color(0xff183c32),
+          backgroundColor: const Color(0xff64182F),
         ),
         body: ListView(
           padding: const EdgeInsets.all(14),
@@ -41,7 +41,7 @@ class UserManagementScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Row(children: [
-                      Icon(Icons.info_outline, color: Color(0xffb8860b)),
+                      Icon(Icons.info_outline, color: Color(0xffA64D68)),
                       SizedBox(width: 8),
                       Expanded(child: Text('إضافة موظف على الخطة المجانية',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
