@@ -18,14 +18,32 @@ class RestaurantApp extends StatelessWidget {
   const RestaurantApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'مشرف المطعم',
+    title: 'King Restaurant',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff7B1E3A), brightness: Brightness.dark),
       useMaterial3: true,
       scaffoldBackgroundColor: const Color(0xff151114),
       appBarTheme: const AppBarTheme(backgroundColor: Color(0xff64182F), foregroundColor: Colors.white),
-      navigationBarTheme: const NavigationBarThemeData(backgroundColor: Color(0xff64182F), indicatorColor: Color(0xffA64D68)),
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: Color(0xff64182F), indicatorColor: Color(0xffA64D68),
+        labelTextStyle: WidgetStatePropertyAll(TextStyle(fontWeight: FontWeight.w600)),
+      ),
+      cardTheme: CardThemeData(
+        color: const Color(0xff21191E), elevation: 2,
+        margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true, fillColor: const Color(0xff241B21),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xff573044))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xffC16A87), width: 1.6)),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13)),
+      ),
+      snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     ),
     home: StreamBuilder(
       stream: AuthService.instance.authState,
