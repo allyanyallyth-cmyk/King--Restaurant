@@ -38,6 +38,8 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
   List<QueryDocumentSnapshot<Map<String, dynamic>>> rawRows = [];
   List<QueryDocumentSnapshot<Map<String, dynamic>>> cookingRows = [];
   List<QueryDocumentSnapshot<Map<String, dynamic>>> closingRows = [];
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> invoiceRows = [];
+  Map<String, dynamic> salesData = {};
   bool locked = false;
   bool busy = false;
   String? selectedRaw;
@@ -81,6 +83,8 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
         collection('daily_cooking').where('restaurantId', isEqualTo: restaurantId).where('date', isEqualTo: day).get(),
         collection('daily_closing').where('restaurantId', isEqualTo: restaurantId).where('date', isEqualTo: day).get(),
         collection('daily_reports').doc(restaurantId + '_' + day).get(),
+        collection('daily_invoices').where('restaurantId', isEqualTo: restaurantId).get(),
+        collection('daily_sales').doc(restaurantId + '_' + day).get(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -92,6 +96,8 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
         cookingRows = (result[1] as QuerySnapshot<Map<String, dynamic>>).docs;
         closingRows = (result[2] as QuerySnapshot<Map<String, dynamic>>).docs;
         final report = (result[3] as DocumentSnapshot<Map<String, dynamic>>).data();
+        invoiceRows = (result[4] as QuerySnapshot<Map<String, dynamic>>).docs.where((d) => d.data()['date'] == day).toList();
+        salesData = (result[5] as DocumentSnapshot<Map<String, dynamic>>).data() ?? {};
         locked = report?['isLocked'] == true;
         sentTime = report?['sentTimeFormatted'] as String?;
         if (selectedRaw == null || !rawRows.any((r) => r.id == selectedRaw)) {
@@ -403,6 +409,9 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
       build: (_) => [
         pw.Header(level: 0, child: pw.Text('تقارير مطعمي Reports - جدة')),
         pw.Text('التقرير اليومي النهائي • ' + day),
+        pw.Text('ملخص المبيعات: كاش ' + (salesData['cash'] ?? 0).toString() + ' + شبكة ' + (salesData['network'] ?? 0).toString() + ' + المرتجعات النقدية (+) ' + invoiceRows.where((r) => r.data()['type'] == 'مرتجع').fold<double>(0, (v, r) => v + ((r.data()['amount'] as num?)?.toDouble() ?? 0)).toString()),
+        pw.Text('الفواتير المسجلة:'),
+        for (final invoice in invoiceRows) pw.Text((invoice.data()['name'] ?? '').toString() + ' • ' + (invoice.data()['type'] ?? '').toString() + ' • ' + (invoice.data()['amount'] ?? 0).toString()),
         for (final group in groups.entries) ...[
           pw.SizedBox(height: 12),
           pw.Text('قسم الوحدة: ' + group.key),
